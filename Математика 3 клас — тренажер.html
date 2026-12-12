@@ -1482,6 +1482,144 @@ const glossRule=m=>{const g=glossOf(m.rule,8);return g.length?`<p class="gloss">
 
 
 
+/* ---------- 🏆 За мотивами «Кенгуру» (3 клас) ----------
+   Задачі переказано з новими числами й сюжетами; кожна — генератор.
+   Джерело мотиву вказано в коментарі: рік, номер задачі. Відповіді перевірено перебором там, де можлива неоднозначність. */
+const KG='<div style="font-size:.85em;font-weight:800;color:#B45309;margin-bottom:6px">🦘 За мотивами «Кенгуру»</div>';
+const KGL='АБВГД';
+// 5 числових варіантів у порядку зростання (як у конкурсі)
+function kgNum(ans,cands){const s=[ans];for(const c of SH(cands))if(c>=0&&!s.includes(c)&&s.length<5)s.push(c);let d=1;while(s.length<5){for(const c of [ans+d,ans-d])if(c>=0&&!s.includes(c)&&s.length<5)s.push(c);d++}return s.sort((a,b)=>a-b).map(String)}
+const KGNAMES=[['Даниле','Данило','Данила'],['Максиме','Максим','Максима'],['Тетяно','Таня','Тані'],['Олю','Оля','Олі'],['Іване','Іван','Івана'],['Софіє','Софія','Софії'],['Марку','Марко','Марка'],['Ярино','Ярина','Ярини']];
+function kgPerms(a){if(a.length<2)return[a];const r=[];a.forEach((x,i)=>kgPerms([...a.slice(0,i),...a.slice(i+1)]).forEach(p=>r.push([x,...p])));return r}
+
+const KENGURU={
+ord:[
+ // 2025 №1: який вираз має найбільше значення
+ ()=>{for(let g=0;g<200;g++){const a=R(2,6)*10,b=R(2,9),c=R(2,5),k=R(2,5),m=R(2,9);
+   const E=[[`${a} + ${b*c}`,a+b*c],[`${a} · ${c} − ${m}`,a*c-m],[`${a} : 2 · ${k}`,a/2*k],[`${m} − 0 · ${k}`,m],[`${a} + ${c} · ${k}`,a+c*k]];
+   if(E.some(e=>e[1]<0||e[1]%1))continue;const mx=Math.max(...E.map(e=>e[1]));if(E.filter(e=>e[1]==mx).length!=1)continue;
+   const best=E.find(e=>e[1]==mx);
+   return ch(KG+'Значення якого виразу <b>найбільше</b>?',E.map(e=>e[0]),best[0],E.map(e=>`${e[0]} = ${e[1]}`).join('; ')+`. Найбільше — ${mx}.`,false,'Пам’ятай: спочатку множення й ділення, потім додавання й віднімання.')}
+  return ch(KG+'Значення якого виразу найбільше?',['20 + 25','20 · 2 − 5','20 : 2 · 5','2 − 0 · 5','20 + 2 · 5'],'20 : 2 · 5','20 : 2 · 5 = 50 — найбільше.')},
+ // 2025 №19: цукерки — скільки з’їв другий
+ ()=>{const k=R(3,6),m=R(2,4),a=R(2,6),x=R(1,6),N=a+x+k*m;const kid=P(KIDS);
+  return ch(KG+`${kid[0]} ${kid[1]=='f'?'мала':'мав'} ${pl(N,['цукерку','цукерки','цукерок'])}. ${kid[1]=='f'?'Вона':'Він'} ${kid[1]=='f'?'з’їла':'з’їв'} ${a}, і кілька цукерок з’їв Михайлик. Потім ${pl(k,['друг','друзі','друзів'])} з’їли по ${m} цукерки кожен. Цукерок не залишилось. Скільки цукерок з’їв Михайлик?`,
+   kgNum(x,[x+1,x+2,x-1,x+m,k*m-x,a]),String(x),`Друзі з’їли ${k} · ${m} = ${k*m}. ${N} − ${a} − ${k*m} = ${x}.`,true,'Спочатку порахуй, скільки з’їли всі друзі разом.')}
+],
+t26:[
+ // 2025 №3: рахунок матчу, множення на 0
+ ()=>{const g=P([0,0,1,2,3]),k=R(2,4);const s=g*k;const opts=[`${g} : ${s}`,`${g} : ${g+k}`,`${s} : ${g}`,`${g+1} : ${s+k}`,`${k} : ${g}`];
+  const u=[...new Set(opts)];while(u.length<5)u.push(`${u.length} : ${u.length+5}`);
+  const first=g==0?'не забила жодного голу':'забила '+pl(g,['гол','голи','голів']);
+  return ch(KG+`У футбольному матчі одна команда ${first}, а друга забила у ${k} ${raz(k)} більше, ніж перша. Який рахунок матчу?`,
+   u,`${g} : ${s}`,`${g} · ${k} = ${s}${g==0?' — нуль, помножений на будь-яке число, дає нуль':''}. Рахунок ${g} : ${s}.`,true,g==0?'Скільки буде 0 · '+k+'?':'«У '+k+' '+raz(k)+' більше» — множ.')}
+],
+eqn:[
+ // 2025 №4: фігури замість чисел
+ ()=>{const q=R(2,9),k=R(2,9),t=R(2,12),n=R(2,3);const S=n*t+q,Pk=k*q;const ans=t*q;
+  const tri='<b style="font-size:1.2em">△</b>',sq='<b style="font-size:1.2em">□</b>';
+  return ch(KG+`Якщо <span class="eq" style="display:inline">${Array(n).fill(tri).join(' + ')} + ${sq} = ${S}</span> і <span class="eq" style="display:inline">${sq} · ${k} = ${Pk}</span>, то чому дорівнює ${tri} · ${sq}?`,
+   kgNum(ans,[t+q,S,Pk,ans+q,ans-t,t*k]),String(ans),`З другої рівності ${sq} = ${Pk} : ${k} = ${q}. Тоді ${n} ${tri} = ${S} − ${q} = ${n*t}, ${tri} = ${t}. ${t} · ${q} = ${ans}.`,true,'Почни з рівності, де лише одна фігура.')}
+],
+let:[
+ // 2025 №17: плямки й ніжки
+ ()=>{const L=6,s=R(7,10),n=R(3,9),D=n*(s-L);
+  return ch(KG+`У кожного сонечка ${pl(s,['цяточка','цяточки','цяточок'])} і 6 ніжок. Разом у всіх сонечок цяточок на ${D} більше, ніж ніжок. Скільки сонечок?`,
+   kgNum(n,[D,n+1,n-1,D/2|0,s,n+2]),String(n),`У кожного сонечка цяточок на ${s} − 6 = ${s-L} більше, ніж ніжок. ${D} : ${s-L} = ${n}.`,true,'На скільки цяточок більше в одного сонечка?')}
+],
+add:[
+ // 2025 №5: два двоцифрові числа з чотирьох цифр
+ ()=>{const d=SH([1,2,3,4,5,6,7,8,9]).slice(0,4);const s=d.slice().sort((a,b)=>b-a);const mx=Math.random()<.6;
+  const ans=mx?10*(s[0]+s[1])+s[2]+s[3]:10*(s[2]+s[3])+s[0]+s[1];
+  const ex=mx?`${s[0]}${s[3]} + ${s[1]}${s[2]} = ${ans}`:`${s[3]}${s[0]} + ${s[2]}${s[1]} = ${ans}`;
+  return ch(KG+`З цифр ${d.join(', ')} склали два двоцифрові числа (кожну цифру використали один раз) і додали їх. Яка <b>${mx?'найбільша':'найменша'}</b> сума могла вийти?`,
+   kgNum(ans,[ans+9,ans-9,ans+18,10*(s[0]+s[2])+s[1]+s[3],10*(s[1]+s[3])+s[0]+s[2],ans+1]),String(ans),`${mx?'Найбільші':'Найменші'} цифри ставимо на місце десятків: ${ex}.`,true,'Яка цифра важить більше — у десятках чи в одиницях?')},
+ // 2025 №8: кодовий замок
+ ()=>{const st=[0,0,0].map(()=>Math.random()<.6?0:R(0,9)),tg=[0,1,2].map(()=>R(0,9));const mv=st.map((a,i)=>{const d=Math.abs(a-tg[i]);return Math.min(d,10-d)});const ans=mv.reduce((a,b)=>a+b,0);
+  if(ans<3)return KENGURU.add[1]();
+  return ch(KG+`На кодовому замку три коліщатка з цифрами від 0 до 9 по колу (після 9 іде 0). Один рух повертає одне коліщатко на одну цифру вгору або вниз. Яка найменша кількість рухів потрібна, щоб із комбінації <b>${st.join('')}</b> отримати <b>${tg.join('')}</b>?`,
+   kgNum(ans,[st.reduce((a,v,i)=>a+Math.abs(v-tg[i]),0),ans+2,ans-2,ans+10,tg.reduce((a,b)=>a+b,0)]),String(ans),st.map((a,i)=>`${a}→${tg[i]}: ${mv[i]}`).join(', ')+` (іноді коротше крутити через 9→0). Разом ${ans}.`,true,'Для кожного коліщатка: в який бік крутити коротше?')},
+ // 2025 №11: аркуш з двома отворами-сусідами
+ ()=>{const g=[0,1,2,3].map(()=>[0,1,2,3].map(()=>R(0,9)));let mx=0;for(let i=0;i<4;i++)for(let j=0;j<4;j++){if(j<3)mx=Math.max(mx,g[i][j]+g[i][j+1]);if(i<3)mx=Math.max(mx,g[i][j]+g[i+1][j])}
+  const all=g.flat().sort((a,b)=>b-a);
+  return ch(KG+`Аркуш має два отвори в сусідніх клітинках. Його кладуть на таблицю так, щоб отвори були над двома <b>сусідніми</b> клітинками (поруч у рядку або одна над одною). Яку найбільшу суму двох чисел, видних в отворах, можна отримати?<table class="rec magic">${g.map(r=>`<tr>${r.map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</table>`,
+   kgNum(mx,[all[0]+all[1],mx-1,mx+1,mx-2,mx+2]),String(mx),`Переглянь усі пари сусідів. Найбільша сума — ${mx}.${all[0]+all[1]!=mx?` Два найбільші числа (${all[0]} і ${all[1]}) не стоять поруч.`:''}`,true,'Числа мають стояти поруч — не просто два найбільші.')},
+ // 2025 №23: колоди й розпили
+ ()=>{const L=R(3,12),C=R(5,25),N=L+C;
+  return ch(KG+`Бобри мали кілька колод. Кожен розпил ділить одну колоду на дві. Усього вони зробили ${pl(C,['розпил','розпили','розпилів'])} і отримали ${N} менших колод. Скільки колод було спочатку?`,
+   kgNum(L,[N,C,N+C,L+1,L-1,Math.round(N/2)]),String(L),`Кожен розпил додає одну колоду. ${N} − ${C} = ${L}.`,true,'Скільки колод додає один розпил?')}
+],
+mass:[
+ // 2025 №21: шалькові терези
+ ()=>{const A=R(1,3),Pp=R(A+1,A+3);for(let g=0;g<100;g++){const x=R(1,3),y=R(1,3),c1=x*A+y*Pp,z=R(1,3),v=R(1,3),w=z*Pp-v*A;if(c1>15||w<1||w>9)continue;
+   const E=(e,n)=>Array(n).fill(e).join('');
+   return ch(KG+`Терези в рівновазі:<div class="eq">${E('🍎',x)}${E('🍑',y)} ⚖️ ${E('🍐',c1)}</div><div class="eq">${E('🍑',z)} ⚖️ ${E('🍐',w)}${E('🍎',v)}</div>Скільки груш 🍐 урівноважать один персик 🍑?`,
+    kgNum(Pp,[A,Pp+1,Pp-1,c1-x,w]),String(Pp),`Яблуко = ${pl(A,['груша','груші','груш'])}, персик = ${pl(Pp,['груша','груші','груш'])}. Перевір: ${x}·${A} + ${y}·${Pp} = ${c1}; ${z}·${Pp} = ${w} + ${v}·${A}.`,true,'Спробуй припустити, що яблуко важить 1, 2 чи 3 груші, і перевір обидві терези.')}
+  return KENGURU.mass[0]()},
+ // 2025 №24: дві коробки однакової ваги
+ ()=>{const T=[['🎈','кулька'],['🚗','машинка'],['🚁','гелікоптер'],['🚢','кораблик'],['✈️','літак']];
+  for(let g=0;g<400;g++){const w=SH([...Array(15)].map((_,i)=>i+2)).slice(0,5).sort((a,b)=>a-b);const tot=w.reduce((a,b)=>a+b,0);if(tot%2)continue;
+   const parts=[];for(let m=1;m<31;m++){if(!(m&1))continue;let s=0;for(let i=0;i<5;i++)if(m>>i&1)s+=w[i];if(s==tot/2)parts.push(m)}if(!parts.length)continue;
+   const pairs=[];for(let i=0;i<5;i++)for(let j=i+1;j<5;j++)pairs.push([i,j]);const sep=p=>parts.every(m=>(m>>p[0]&1)!=(m>>p[1]&1));
+   const good=pairs.filter(sep),bad=pairs.filter(p=>!sep(p));if(!good.length||bad.length<4)continue;
+   const nm=p=>`${T[p[0]][0]} і ${T[p[1]][0]}`;const gp=P(good);const opts=SH([gp,...SH(bad).slice(0,4)]).map(nm);
+   return ch(KG+`Іграшки різної ваги: ${w.map((x,i)=>`${T[i][0]} ${x} г`).join(', ')}. Їх розклали у дві коробки так, що коробки важать однаково. Яка пара іграшок <b>обов’язково</b> лежить у різних коробках?`,
+    opts,nm(gp),`У кожній коробці ${tot/2} г. Можливі розкладки: ${parts.map(m=>w.filter((_,i)=>m>>i&1).join(' + ')).join('; ')}. У всіх них ${nm(gp)} — у різних коробках.`,true,`Кожна коробка має важити ${tot}:2 г. Знайди, які іграшки дають таку суму.`)}
+  return KENGURU.mass[1]()}
+],
+price:[
+ // 2025 №22: цукерки на всі гроші
+ ()=>{const k=R(4,5),n=R(4,6),B=R(k*(k+1)/2+4,k*(k+1)/2+14);let left=B-k*(k+1)/2,cnt=k;for(let p=1;p<=k;p++){const can=Math.min(n-1,Math.floor(left/p));cnt+=can;left-=can*p}
+  const cols=['червоних','синіх','жовтих','рожевих','фіолетових'];
+  return ch(KG+`У магазині ${Array.from({length:k},(_,i)=>`${n} ${cols[i]} цукерок по ${pl(i+1,['гривні','гривні','гривень'])}`).join(', ')}. Святослав хоче скуштувати хоча б по одній цукерці кожного кольору. Яку найбільшу кількість цукерок він може купити за ${pl(B,['гривню','гривні','гривень'])}?`,
+   kgNum(cnt,[cnt+1,cnt-1,cnt+2,B,k+Math.floor((B-k*(k+1)/2)/k)]),String(cnt),`Спочатку по одній кожного кольору: ${Array.from({length:k},(_,i)=>i+1).join(' + ')} = ${k*(k+1)/2} грн. На решту ${B-k*(k+1)/2} грн купуємо найдешевші. Разом ${cnt}.`,true,'Щоб цукерок було більше, купуй найдешевші — але спершу по одній кожного кольору.')}
+],
+logic:[
+ // 2025 №10: хто яку кульку отримав
+ ()=>{const cols=['червону','зелену','жовту','синю'],colG=['червона','зелена','жовта','синя'],colR=['червоного','зеленого','жовтого','синього'];
+  for(let g=0;g<300;g++){const kids=SH(KGNAMES).slice(0,4),sol=SH([0,1,2,3]);const all=kgPerms([0,1,2,3]);let cand=all,clues=[];
+   const asked=R(0,3);const pool=SH([...[0,1,2,3].filter(i=>i!=asked).map(i=>({t:`${kids[i][1]} ${/[ая]$/.test(kids[i][1])?'отримала':'отримав'} ${cols[sol[i]]} кульку.`,f:p=>p[i]==sol[i]})),
+    ...[0,1,2,3].flatMap(i=>[0,1,2,3].filter(c=>c!=sol[i]).map(c=>({t:`${/^[АЕІОУЮЯЄЇ]/.test(kids[i][2])?'В':'У'} ${kids[i][2]} кулька не ${colG[c]}.`,f:p=>p[i]!=c})))]);
+   for(const c of pool){if(cand.length==1)break;const nc=cand.filter(c.f);if(nc.length<cand.length){clues.push(c);cand=nc}}
+   if(cand.length!=1)continue;clues=clues.filter((c,ci)=>{const rest=clues.filter((_,j)=>j!=ci);return all.filter(p=>rest.every(r=>r.f(p))).length!=1});if(all.filter(p=>clues.every(r=>r.f(p))).length!=1||clues.length<2||clues.length>4||!clues.some(c=>c.t.includes(" не "))||clues.filter(c=>!c.t.includes(" не ")).length>2)continue;if(clues.some(c=>c.t.startsWith(kids[asked][1])))continue;
+   return ch(KG+`${kids.map(k=>k[1]).join(', ')} отримали по одній кульці: червону, зелену, жовту й синю.<br>${SH(clues).map(c=>c.t).join('<br>')}<br>Якого кольору кулька ${/^[АЕІОУЮЯЄЇ]/.test(kids[asked][2])?'в':'у'} ${kids[asked][2]}?`,
+    [...colR.map(c=>c[0].toUpperCase()+c.slice(1)),'Неможливо визначити'],colR[sol[asked]][0].toUpperCase()+colR[sol[asked]].slice(1),`Розклади кульки по черзі, починаючи з того, про кого відомо найбільше. У ${kids[asked][2]} — ${colG[sol[asked]]}.`,true,'Намалюй таблицю «хто — колір» і викреслюй.')}
+  return KENGURU.logic[0]()},
+ // 2025 №12: три прогнози, у кожному одне речення правдиве
+ ()=>{for(let g=0;g<300;g++){const T=SH([3,4,5,6,7,8,9,10,11,12]).slice(0,3);const fc=[0,1,2].map(i=>({r:Math.random()<.5,t:T[i]}));
+   const worlds=[];for(const r of [true,false])for(const t of [...T,99]){if(fc.every(f=>(f.r==r)!=(f.t==t)))worlds.push({r,t})}
+   const ts=[...new Set(worlds.map(w=>w.t))];if(ts.length!=1||ts[0]==99||!worlds.length)continue;const ans=ts[0];
+   return ch(KG+`Три телеканали прогнозували погоду на ранок:<br>${fc.map((f,i)=>`<b>ТБ${i+1}</b>: ${f.r?'Буде дощ':'Дощу не буде'}. Температура ${f.t}°.`).join('<br>')}<br>У кожному прогнозі одне речення виявилося правдою, а друге — ні. Якою була температура?`,
+    [...T.slice().sort((a,b)=>a-b).map(t=>t+'°'),`${T[0]}° або ${T[1]}°`,'Неможливо визначити'].slice(0,5),ans+'°',`Якщо температура ${ans}°, то в прогнозі з ${ans}° неправда про дощ, а в інших — правда про дощ і неправда про температуру. Усе сходиться: ${worlds[0].r?'дощ був':'дощу не було'}, ${ans}°.`,true,'Припусти, що дощ був, потім — що не було. Що тоді з температурою?')}
+  return KENGURU.logic[1]()},
+ // 2025 №14: скількома способами стати в ряд
+ ()=>{const A=['котик','бджілка','мишка','сонечко','зайчик'];const n=R(4,5),two=n==5&&Math.random()<.5;const f=x=>x<2?1:x*f(x-1);const ans=two?2*f(n-2):f(n-1);
+  const who=SH(A).slice(0,n);
+  const W=who.join(', ');return ch(KG+`${W[0].toUpperCase()+W.slice(1)} фотографуються в ряд. ${two?`${who[0][0].toUpperCase()+who[0].slice(1)} і ${who[1]} мають стояти по краях`:`${who[0][0].toUpperCase()+who[0].slice(1)} має стояти крайнім зліва`}. Скільки різних фото можна зробити?`,
+   kgNum(ans,[6,8,12,16,18,24,f(n)]),String(ans),two?`Крайніх можна поставити 2 способами, а решту ${n-2} — ${f(n-2)} способами: 2 · ${f(n-2)} = ${ans}.`:`Перше місце зайняте. На інші ${n-1} місця: ${Array.from({length:n-1},(_,i)=>n-1-i).join(' · ')} = ${ans}.`,true,'Скільки варіантів для другого місця? А для третього?')},
+ // 2025 №7: прибрати дві картки
+ ()=>{const S=SH(['❤️','🔷','⭐','➕','🟣','🍀']).slice(0,5);const sub=a=>{let i=0;for(const c of S)if(c==a[i])i++;return i==a.length};
+  const keep=SH([0,1,2,3,4]).slice(0,3).sort();const good=keep.map(i=>S[i]);const bad=[];let g=0;
+  while(bad.length<4&&g++<500){const t=SH(S).slice(0,3);if(!sub(t)&&!bad.some(b=>b.join()==t.join()))bad.push(t)}
+  const card=a=>a.map(c=>`<span style="display:inline-block;border:2px solid #1F2A44;border-radius:6px;padding:2px 4px;margin:1px">${c}</span>`).join('');
+  return ch(KG+`Картки лежать так: ${card(S)}. Олег забрав дві картки й посунув решту, не змінюючи порядку. Як можуть лежати три картки, що залишились?`,
+   SH([good,...bad]).map(card),card(good),`Порядок не змінюється: картки, що залишились, ідуть у тому ж порядку, що й спочатку.`,true,'Перевір кожен варіант: чи йдуть картки в тому самому порядку, що й на початку?')}
+],
+ang:[
+ // 2025 №15: скільки поворотів праворуч
+ ()=>{const sc=34;for(let g=0;g<300;g++){let x=0,y=0,dx=0,dy=1;const pts=[[0,0]],seen=new Set(['0,0']);let right=0,turns=0,ok=true;const segs=R(5,8);
+   for(let s=0;s<segs&&ok;s++){const len=R(1,3);for(let k=0;k<len;k++){x+=dx;y+=dy;const key=x+','+y;if(seen.has(key)||Math.abs(x)>4||y<0||y>5){ok=false;break}seen.add(key)}pts.push([x,y]);
+    if(s<segs-1){const r=Math.random()<.5;if(r){[dx,dy]=[-dy,dx];right++}else{[dx,dy]=[dy,-dx]}turns++}}
+   if(!ok||right<2||turns-right<1)continue;
+   const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),mnx=Math.min(...xs),mxx=Math.max(...xs),mny=Math.min(...ys),mxy=Math.max(...ys);const W=(mxx-mnx)*sc+80,H=(mxy-mny)*sc+80;
+   const tp=p=>[(p[0]-mnx)*sc+40,(p[1]-mny)*sc+40];const poly=pts.map(p=>tp(p).join(',')).join(' ');const a=tp(pts[0]),b=tp(pts[pts.length-1]);
+   return ch(KG+`Кролик іде доріжкою до черепашки. Скільки разів він поверне <b>праворуч</b>?<svg viewBox="0 0 ${W} ${H}" width="${Math.min(W,320)}" style="display:block;margin:8px auto"><polyline points="${poly}" fill="none" stroke="#2B9FD9" stroke-width="5" stroke-linejoin="round"/><text x="${a[0]}" y="${a[1]-6}" font-size="26" text-anchor="middle">🐰</text><text x="${b[0]}" y="${b[1]+26}" font-size="26" text-anchor="middle">🐢</text></svg>`,
+    kgNum(right,[turns,turns-right,right+1,right-1]),String(right),`Усього поворотів ${turns}: праворуч ${right}, ліворуч ${turns-right}. Уяви, що йдеш доріжкою сам — на кожному повороті питай, куди повертає той, хто йде.`,true,'Іди пальцем доріжкою від кролика й на кожному повороті питай: куди повертає рука — праворуч чи ліворуч від того, хто йде?')}
+  return KENGURU.ang[0]()}
+]
+};
+MODS.forEach(m=>{const k=KENGURU[m.id];if(k)m.olym.push(...k)});
+
 /* ---------- state ---------- */
 const TESTN=40,SHORTN=10,DAILYN=12,WIN=10,NEED=8;
 const LS='m3p50',LSE='m3ev';
