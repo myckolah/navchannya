@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Читаю — Скарбничка</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fbf6ee;--card:#fff;--ink:#2b2b2b;--mut:#7a7368;--acc:#0f7a6c;--line:#efe6d6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Nunito,system-ui,sans-serif;font-weight:600}
+.wrap{max-width:640px;margin:0 auto;padding:18px 14px 60px}h1{font-size:26px;margin:4px 0 12px;font-weight:900}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 3px 0 var(--line);margin-bottom:12px}
+.btn{appearance:none;border:0;border-radius:14px;background:var(--acc);color:#fff;font:inherit;font-weight:900;font-size:18px;padding:13px 20px;cursor:pointer;box-shadow:0 3px 0 #0a5a50}
+.btn.sec{background:#fff;color:var(--acc);border:2px solid var(--acc);box-shadow:none}.btn.red{background:#c0442a;box-shadow:0 3px 0 #8e2f1c}.btn[disabled]{background:#cfc5b0;box-shadow:none}
+input,textarea{font:inherit;font-size:18px;padding:11px;border:2px solid var(--line);border-radius:12px;width:100%}
+textarea{min-height:120px}.timer{font-size:64px;font-weight:900;text-align:center;letter-spacing:2px}
+.mut{color:var(--mut)}.small{font-size:14px}.err{color:#b5482b}.ok{color:#0f7a6c;font-weight:900}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:10px;border:2px solid var(--line)}
+a.back{color:var(--acc);font-weight:800;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap"><a class="back" href="index.html">← Скарбничка</a><h1>📚 Читаю</h1><div id="app"></div></div>
+<script src="supabase.js"></script>
+<script src="skarb.js"></script>
+<script>
+const app = document.getElementById('app'), E = Skarb.esc;
+const RK = 'skarb-reading';
+const sb = window.supabase ? window.supabase.createClient(SKARB.url, SKARB.key, {auth:{persistSession:false}}) : null;
+let photos = [], audioBlob = null, rec = null, timerId = null;
+const retryId = new URLSearchParams(location.search).get('retry');
+const getR = () => { try { return JSON.parse(localStorage.getItem(RK) || 'null'); } catch (e) { return null; } };
+const setR = v => v ? localStorage.setItem(RK, JSON.stringify(v)) : localStorage.removeItem(RK);
+const fmt = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+
+function view(){
+  clearInterval(timerId);
+  if (!Skarb.token()) { app.innerHTML = `<div class="card">Спершу прив’яжи цей пристрій у <a href="index.html">Скарбничці</a>.</div>`; return; }
+  if (retryId) return retryView();
+  const r = getR();
+  if (!r) {
+    app.innerHTML = `<div class="card"><p>Яку книжку читаєш?</p><p><input id="book" placeholder="Назва книжки" maxlength="120"></p>
+      <button class="btn" id="st">▶️ Почати читати</button><p class="mut small">Читай скільки хочеш. Наприкінці сфотографуй прочитані сторінки і розкажи, про що читав.</p></div>`;
+    document.getElementById('st').onclick = () => { const b = document.getElementById('book').value.trim(); if (!b) { document.getElementById('book').focus(); return; }
+      setR({book: b, started: Date.now()}); view(); };
+    return;
+  }
+  if (!r.ended) {
+    app.innerHTML = `<div class="card"><p>«${E(r.book)}»</p><div class="timer" id="tm">${fmt(Date.now() - r.started)}</div>
+      <p style="text-align:center"><button class="btn red" id="fin">⏹ Закінчив читати</button></p>
+      <p class="mut small" style="text-align:center">Таймер іде, навіть якщо закрити сторінку.</p></div>`;
+    timerId = setInterval(() => { const t = document.getElementById('tm'); if (t) t.textContent = fmt(Date.now() - r.started); }, 1000);
+    document.getElementById('fin').onclick = () => { r.ended = Date.now(); setR(r); view(); };
+    return;
+  }
+  finishView(r);
+}
+
+function finishView(r){
+  const min = Math.floor((r.ended - r.started) / 60000);
+  app.innerHTML = `<div class="card"><p>«${E(r.book)}» — <b>${min} хв</b></p>
+    <p>Які сторінки прочитав?</p><p><input id="pg" placeholder="напр. 12–20" maxlength="40"></p></div>
+   <div class="card"><p>📷 Сфотографуй прочитані сторінки</p><input type="file" id="ph" accept="image/*" capture="environment" multiple><div class="thumbs" id="th"></div></div>
+   <div class="card"><p>🗣️ Розкажи, про що читав: голосом або письмово</p>
+    <p><button class="btn sec" id="mic">🎤 Записати голосом</button> <span id="ms" class="mut small"></span></p><audio id="pl" controls style="display:none;width:100%"></audio>
+    <p class="mut small">або напиши:</p><textarea id="tx" placeholder="Про що була ця частина книжки? Хто герої? Що сталося?"></textarea></div>
+   <div class="card"><button class="btn" id="send">Відправити татові й мамі</button> <button class="btn sec" id="cancel">Скасувати</button><div id="er" class="err"></div></div>`;
+  wirePhotos(); wireMic();
+  document.getElementById('cancel').onclick = () => { if (confirmText('Скасувати це читання?')) { setR(null); photos = []; audioBlob = null; view(); } };
+  document.getElementById('send').onclick = () => send(r);
+}
+function confirmText(t){ return window.confirm(t); }
+
+function wirePhotos(){
+  const inp = document.getElementById('ph'), th = document.getElementById('th');
+  inp.onchange = async () => { for (const f of inp.files) { const b = await shrink(f); photos.push(b); const im = document.createElement('img'); im.src = URL.createObjectURL(b); th.append(im); } inp.value = ''; };
+}
+async function shrink(file){
+  try {
+    const img = await createImageBitmap(file); const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise(res => c.toBlob(res, 'image/jpeg', 0.8));
+  } catch (e) { return file; }
+}
+function wireMic(){
+  const b = document.getElementById('mic'), ms = document.getElementById('ms'), pl = document.getElementById('pl');
+  if (!navigator.mediaDevices || !window.MediaRecorder) { b.disabled = true; ms.textContent = 'голос на цьому пристрої недоступний — напиши текстом'; return; }
+  b.onclick = async () => {
+    if (rec && rec.state === 'recording') { rec.stop(); return; }
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({audio: true}); const chunks = [];
+      rec = new MediaRecorder(st); rec.ondataavailable = e => chunks.push(e.data);
+      rec.onstop = () => { st.getTracks().forEach(t => t.stop()); audioBlob = new Blob(chunks, {type: rec.mimeType || 'audio/webm'}); pl.src = URL.createObjectURL(audioBlob); pl.style.display = 'block'; b.textContent = '🎤 Записати ще раз'; ms.textContent = 'записано ✓'; };
+      rec.start(); b.textContent = '⏹ Зупинити запис'; ms.textContent = 'йде запис…';
+    } catch (e) { ms.textContent = 'немає доступу до мікрофона — напиши текстом'; }
+  };
+}
+async function upload(blob, ext){
+  const path = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10) + '.' + ext;
+  const { error } = await sb.storage.from('reading').upload(path, blob, {contentType: blob.type || (ext === 'jpg' ? 'image/jpeg' : 'audio/webm'), upsert: false});
+  if (error) throw error; return path;
+}
+const audioExt = b => (b.type.includes('mp4') ? 'm4a' : b.type.includes('ogg') ? 'ogg' : b.type.includes('mpeg') ? 'mp3' : 'webm');
+
+async function send(r){
+  const er = document.getElementById('er'), tx = document.getElementById('tx').value.trim();
+  if (!photos.length) { er.textContent = 'Додай хоча б одне фото прочитаних сторінок.'; return; }
+  if (!audioBlob && tx.length < 20) { er.textContent = 'Розкажи, про що читав: запиши голосом або напиши хоча б пару речень.'; return; }
+  if (!sb) { er.textContent = 'Немає зв’язку. Спробуй пізніше — нічого не загубиться.'; return; }
+  const btn = document.getElementById('send'); btn.disabled = true; er.textContent = ''; btn.textContent = 'Відправляю…';
+  try {
+    const paths = []; for (const p of photos) paths.push(await upload(p, 'jpg'));
+    const ap = audioBlob ? await upload(audioBlob, audioExt(audioBlob)) : null;
+    const res = await Skarb.rpc('reading_submit', {p_token: Skarb.token(), p_book: r.book, p_pages: document.getElementById('pg').value.trim(),
+      p_started: new Date(r.started).toISOString(), p_ended: new Date(r.ended).toISOString(), p_retell: tx, p_audio_path: ap, p_photo_paths: paths});
+    setR(null); photos = []; audioBlob = null;
+    app.innerHTML = `<div class="card"><p class="ok">Відправлено! ${E(res.minutes)} хв читання чекають перевірки тата чи мами.</p><p>Монети з’являться, щойно вони послухають чи прочитають твій переказ.</p><a class="btn" href="index.html" style="text-decoration:none;display:inline-block">До скарбнички</a></div>`;
+  } catch (e) { btn.disabled = false; btn.textContent = 'Відправити татові й мамі'; er.textContent = 'Не вдалося відправити (' + (e.message || 'помилка') + '). Спробуй ще раз — фото й переказ ще тут.'; }
+}
+
+function retryView(){
+  app.innerHTML = `<div class="card"><p>🔁 Доповни переказ — тато чи мама просять розповісти більше.</p>
+    <p><button class="btn sec" id="mic">🎤 Записати голосом</button> <span id="ms" class="mut small"></span></p><audio id="pl" controls style="display:none;width:100%"></audio>
+    <textarea id="tx" placeholder="Що ще було в цій частині книжки?"></textarea>
+    <p><button class="btn" id="send">Відправити</button></p><div id="er" class="err"></div></div>`;
+  wireMic();
+  document.getElementById('send').onclick = async () => {
+    const tx = document.getElementById('tx').value.trim(), er = document.getElementById('er');
+    if (!audioBlob && tx.length < 20) { er.textContent = 'Запиши голосом або напиши хоча б пару речень.'; return; }
+    try { const ap = audioBlob ? await upload(audioBlob, audioExt(audioBlob)) : null;
+      await Skarb.rpc('reading_retell', {p_token: Skarb.token(), p_id: retryId, p_retell: tx, p_audio_path: ap});
+      app.innerHTML = `<div class="card"><p class="ok">Відправлено!</p><a class="btn" href="index.html" style="text-decoration:none;display:inline-block">До скарбнички</a></div>`;
+    } catch (e) { er.textContent = 'Не вдалося відправити. Можливо, час на доповнення вже минув.'; }
+  };
+}
+view();
+</script>
+</body>
+</html>

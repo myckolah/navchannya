@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Скарбничка — для батьків</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f4f0;--card:#fff;--ink:#222;--mut:#706a60;--acc:#0f7a6c;--line:#e6e0d4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Nunito,system-ui,sans-serif;font-weight:600}
+.wrap{max-width:900px;margin:0 auto;padding:16px 14px 60px}h1{font-size:24px;margin:2px 0 10px;font-weight:900}h2{font-size:19px;margin:18px 0 8px;font-weight:900}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 14px}.tabs button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:8px 14px;font:inherit;font-weight:800;cursor:pointer}
+.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.btn{appearance:none;border:0;border-radius:10px;background:var(--acc);color:#fff;font:inherit;font-weight:800;padding:9px 14px;cursor:pointer}
+.btn.sec{background:#fff;color:var(--acc);border:1px solid var(--acc)}.btn.warn{background:#c98a00}.btn.red{background:#b5482b}.btn.small{padding:6px 10px;font-size:14px}
+input,select,textarea{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+textarea{width:100%;min-height:60px}.mut{color:var(--mut)}.small{font-size:13px}.err{color:#b5482b}.ok{color:#0f7a6c}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.photos{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.photos img{width:140px;height:140px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:zoom-in}
+table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
+.toy{display:flex;gap:10px;align-items:center}.toy img{width:56px;height:56px;object-fit:cover;border-radius:8px}
+.badge{display:inline-block;padding:2px 8px;border-radius:99px;background:#eee;font-size:12px}
+.qr{background:#fff;padding:10px;display:inline-block;border:1px solid var(--line);border-radius:10px}
+</style>
+</head>
+<body>
+<div class="wrap"><h1>💰 Скарбничка — для батьків</h1><div id="app"><p class="mut">Завантаження…</p></div></div>
+<script src="supabase.js"></script>
+<script src="qrcode.js"></script>
+<script src="skarb.js"></script>
+<script>
+const sb = window.supabase.createClient(SKARB.url, SKARB.key);
+const app = document.getElementById('app'), E = Skarb.esc;
+let TAB = 'reading';
+const fmtT = t => t ? new Date(t).toLocaleString('uk-UA', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : '';
+const money = n => (Math.round((Number(n)||0)*100)/100);
+
+async function start(){
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return loginView();
+  let { data: ok } = await sb.rpc('is_parent');
+  if (!ok) { const r = await sb.rpc('claim_parent'); ok = r.data; }
+  if (!ok) { app.innerHTML = `<div class="card">Ви увійшли як <b>${E(session.user.email)}</b>, але цю адресу ще не додано до батьків. Попросіть другого з батьків додати її.<p><button class="btn sec" id="out">Вийти</button></p></div>`; document.getElementById('out').onclick = async()=>{await sb.auth.signOut(); start();}; return; }
+  shell(session.user.email);
+}
+
+function loginView(msg){
+  app.innerHTML = `<div class="card"><p>Вхід для батьків: на пошту прийде посилання.</p><div class="row"><input id="em" type="email" placeholder="ваша@пошта" style="flex:1;min-width:220px"><button class="btn" id="go">Надіслати посилання</button></div><p class="small mut" id="ms">${E(msg||'')}</p></div>`;
+  document.getElementById('go').onclick = async () => {
+    const em = document.getElementById('em').value.trim(); if (!em) return;
+    const { error } = await sb.auth.signInWithOtp({ email: em, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
+    document.getElementById('ms').textContent = error ? ('Помилка: ' + error.message) : 'Посилання надіслано. Відкрийте лист на цьому пристрої.';
+  };
+}
+
+function shell(email){
+  const tabs = [['reading','📚 Читання'],['draws','🎁 Видача'],['toys','🧸 Каталог'],['devices','📱 Пристрої'],['rates','⚙️ Ставки'],['ledger','📒 Журнал']];
+  app.innerHTML = `<div class="row" style="justify-content:space-between"><span class="mut small">${E(email)}</span><button class="btn sec small" id="out">Вийти</button></div>
+    <div class="tabs">${tabs.map(([k,t])=>`<button data-k="${k}" class="${k===TAB?'on':''}">${t}</button>`).join('')}</div><div id="tab"></div>`;
+  document.getElementById('out').onclick = async()=>{await sb.auth.signOut(); start();};
+  app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{TAB=b.dataset.k; shell(email);});
+  ({reading, draws, toys, devices, rates, ledger})[TAB]();
+}
+const tab = () => document.getElementById('tab');
+
+/* ---------- Читання ---------- */
+async function signed(path){ if(!path) return null; const { data } = await sb.storage.from('reading').createSignedUrl(path, 3600); return data && data.signedUrl; }
+async function reading(){
+  await sb.rpc('reading_auto').catch(()=>{});
+  const { data: rows, error } = await sb.from('reading').select('*').in('status',['pending','retry']).order('created_at');
+  const { data: done } = await sb.from('reading').select('*').not('status','in','(pending,retry)').order('decided_at',{ascending:false}).limit(10);
+  if (error) { tab().innerHTML = `<div class="err">${E(error.message)}</div>`; return; }
+  let h = rows.length ? '' : '<div class="card mut">Немає читання на перевірку.</div>';
+  for (const r of rows) {
+    const ph = await Promise.all((r.photo_paths||[]).map(signed)); const au = await signed(r.audio_path);
+    h += `<div class="card"><div class="row" style="justify-content:space-between"><b>📖 ${E(r.book)}</b><span class="badge">${r.status==='retry'?'чекає доповнення':'на перевірку'}</span></div>
+      <div class="small mut">${fmtT(r.started_at)} · ${r.minutes} хв${r.pages?' · с. '+E(r.pages):''}</div>
+      <div class="photos">${ph.filter(Boolean).map(u=>`<a href="${u}" target="_blank"><img src="${u}"></a>`).join('')}</div>
+      ${au?`<audio controls src="${au}" style="width:100%"></audio>`:''}
+      ${r.retell_text?`<p style="white-space:pre-wrap">${E(r.retell_text)}</p>`:''}
+      <textarea placeholder="Коментар для дитини (необов’язково)" id="c-${r.id}"></textarea>
+      <div class="row" style="margin-top:6px"><button class="btn" data-d="approved" data-id="${r.id}">✅ Зарахувати</button><button class="btn warn" data-d="partial" data-id="${r.id}">🟡 Частково</button><button class="btn sec" data-d="retry" data-id="${r.id}">🔁 Хай доповнить</button><button class="btn red" data-d="rejected" data-id="${r.id}">❌ Не зараховувати</button></div></div>`;
+  }
+  h += `<h2>Нещодавно перевірено</h2><div class="card"><table>${(done||[]).map(r=>`<tr><td>${E(r.book)}</td><td>${r.minutes} хв</td><td>${({approved:'✅',partial:'🟡',rejected:'❌',auto:'⏱ авто'})[r.status]||r.status}</td><td>+${money(r.coins)}</td><td class="mut">${fmtT(r.decided_at)}</td></tr>`).join('')||'<tr><td class="mut">—</td></tr>'}</table></div>`;
+  tab().innerHTML = h;
+  tab().querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{ b.disabled=true;
+    const { data, error } = await sb.rpc('reading_decide', {p_id:b.dataset.id, p_status:b.dataset.d, p_comment:document.getElementById('c-'+b.dataset.id).value});
+    if (error) alertBox(error.message); reading(); });
+}
+function alertBox(m){ const d=document.createElement('div'); d.className='card err'; d.textContent=m; tab().prepend(d); }
+
+/* ---------- Видача ---------- */
+async function draws(){
+  const { data, error } = await sb.from('draws').select('id,at,status,price,tier,toys(name,photo_path)').eq('status','waiting').order('at');
+  const { data: last } = await sb.from('draws').select('at,given_at,status,toys(name)').neq('status','waiting').order('at',{ascending:false}).limit(10);
+  if (error) { tab().innerHTML = `<div class="err">${E(error.message)}</div>`; return; }
+  tab().innerHTML = (data.length?data.map(d=>`<div class="card toy">${d.toys&&d.toys.photo_path?`<img src="${Skarb.photoUrl(d.toys.photo_path)}">`:''}<div style="flex:1"><b>${E(d.toys&&d.toys.name)}</b><div class="small mut">${fmtT(d.at)} · ${d.price} 🪙</div></div>
+      <button class="btn" data-a="given" data-id="${d.id}">Видано</button><button class="btn sec" data-a="replace" data-id="${d.id}" title="Іграшки фізично немає — витягнути іншу з тієї ж скрині без доплати">Замінити</button></div>`).join(''):'<div class="card mut">Нічого не чекає видачі.</div>')
+   + `<h2>Історія</h2><div class="card"><table>${(last||[]).map(d=>`<tr><td>${E(d.toys&&d.toys.name)}</td><td>${({given:'видано',replaced:'замінено'})[d.status]||d.status}</td><td class="mut">${fmtT(d.given_at||d.at)}</td></tr>`).join('')||'<tr><td class="mut">—</td></tr>'}</table></div>`;
+  tab().querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{ b.disabled=true; const {error}=await sb.rpc('draw_decide',{p_draw:b.dataset.id,p_action:b.dataset.a}); if(error)alertBox(error.message); draws(); });
+}
+
+/* ---------- Каталог ---------- */
+async function toys(){
+  const { data: tiers } = await sb.from('tiers').select('*').order('sort');
+  const { data: list, error } = await sb.from('toys').select('*').neq('status','removed').order('created_at');
+  if (error) { tab().innerHTML = `<div class="err">${E(error.message)}</div>`; return; }
+  const st = {available:'у скрині', drawn:'витягнуто, чекає видачі', given:'видано'};
+  tab().innerHTML = `<div class="card"><b>Додати іграшку</b><div class="row" style="margin-top:8px"><input id="tn" placeholder="Назва" style="flex:1;min-width:180px">
+      <select id="tt">${tiers.map(t=>`<option value="${t.tier}">${E(t.name)} (${t.price} 🪙)</option>`).join('')}</select><input type="file" id="tp" accept="image/*"><button class="btn" id="add">Додати</button></div><div class="small mut" id="am">Дитина бачить лише скриню й кількість сюрпризів; назву й фото — після відкриття.</div></div>`
+   + tiers.map(t=>`<h2>${E(t.name)} — ${t.price} 🪙</h2>`+(list.filter(x=>x.tier===t.tier).map(x=>`<div class="card toy">${x.photo_path?`<img src="${Skarb.photoUrl(x.photo_path)}">`:'<span style="font-size:40px">🧸</span>'}<div style="flex:1"><b>${E(x.name)}</b><div class="small mut">${st[x.status]||x.status}</div></div>${x.status==='available'?`<button class="btn sec small" data-rm="${x.id}">Прибрати</button>`:''}</div>`).join('')||'<div class="card mut">Порожньо</div>')).join('');
+  document.getElementById('add').onclick = async () => {
+    const name = document.getElementById('tn').value.trim(), tier = document.getElementById('tt').value, f = document.getElementById('tp').files[0], am = document.getElementById('am');
+    if (!name) { am.textContent = 'Вкажіть назву.'; return; }
+    let path = null;
+    if (f) { path = crypto.randomUUID() + '.jpg'; const blob = await shrink(f); const { error } = await sb.storage.from('toys').upload(path, blob, {contentType:'image/jpeg'}); if (error) { am.textContent = 'Фото не завантажилось: ' + error.message; return; } }
+    const { error } = await sb.from('toys').insert({ name, tier, photo_path: path }); if (error) { am.textContent = error.message; return; }
+    toys();
+  };
+  tab().querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{ await sb.from('toys').update({status:'removed'}).eq('id',b.dataset.rm); toys(); });
+}
+async function shrink(file){ try { const img = await createImageBitmap(file); const k = Math.min(1, 900/Math.max(img.width,img.height)); const c=document.createElement('canvas'); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height); return await new Promise(r=>c.toBlob(r,'image/jpeg',0.85)); } catch(e){ return file; } }
+
+/* ---------- Пристрої ---------- */
+async function devices(){
+  const { data, error } = await sb.from('devices').select('*').order('created_at');
+  if (error) { tab().innerHTML = `<div class="err">${E(error.message)}</div>`; return; }
+  tab().innerHTML = `<div class="card"><b>Прив’язати пристрій дитини</b><p class="small mut">Відкрийте на пристрої дитини сторінку скарбнички й введіть код або відскануйте QR-код телефоном дитини.</p>
+     <div class="row"><button class="btn" id="c1">Код на 10 хвилин</button><button class="btn sec" id="c30">Запасний код на 30 днів</button></div><div id="code" style="margin-top:10px"></div></div>
+    <h2>Прив’язані пристрої</h2><div class="card"><table>${data.map(d=>`<tr><td>${E(d.name)}</td><td class="mut">${d.long_lived?'запасний код':''}</td><td class="mut">був ${fmtT(d.last_seen)||'—'}</td><td>${d.revoked_at?'<span class="badge">відкликано</span>':`<button class="btn red small" data-rv="${d.id}">Відкликати</button>`}</td></tr>`).join('')||'<tr><td class="mut">Поки жодного</td></tr>'}</table></div>`;
+  const mk = async (long) => { const { data, error } = await sb.rpc('create_pair_code', {p_long: long}); if (error) { alertBox(error.message); return; }
+    const link = location.origin + location.pathname.replace(/batky\.html$/, 'index.html') + '?code=' + data.code;
+    let qrHtml = ''; try { const q = qrcode(0, 'M'); q.addData(link); q.make(); qrHtml = `<div class="qr">${q.createSvgTag(5, 8)}</div>`; } catch (e) {}
+    document.getElementById('code').innerHTML = `<div style="font-size:34px;font-weight:900;letter-spacing:4px">${data.code}</div><div class="small mut">діє до ${fmtT(data.expires_at)}</div>${qrHtml}<div class="small" style="word-break:break-all">${E(link)}</div>`; };
+  document.getElementById('c1').onclick = () => mk(false); document.getElementById('c30').onclick = () => mk(true);
+  tab().querySelectorAll('[data-rv]').forEach(b=>b.onclick=async()=>{ await sb.from('devices').update({revoked_at:new Date().toISOString()}).eq('id',b.dataset.rv); devices(); });
+}
+
+/* ---------- Ставки ---------- */
+async function rates(){
+  const { data: r } = await sb.from('rates').select('*').order('key'); const { data: t } = await sb.from('tiers').select('*').order('sort');
+  tab().innerHTML = `<div class="card"><b>Ціни скринь</b><table>${t.map(x=>`<tr><td>${E(x.name)}</td><td><input type="number" min="1" value="${x.price}" data-tier="${x.tier}" style="width:110px"> 🪙</td></tr>`).join('')}</table></div>
+    <div class="card"><b>Ставки</b><p class="small mut">Монети рахує сервер за цією таблицею. Зміни діють для нових подій.</p><table>${r.map(x=>`<tr><td><code>${E(x.key)}</code><div class="small mut">${E(x.note||'')}</div></td><td><input type="number" step="0.05" value="${x.value}" data-key="${E(x.key)}" style="width:110px"></td></tr>`).join('')}</table></div>
+    <button class="btn" id="sv">Зберегти</button> <span id="sm" class="small"></span>`;
+  document.getElementById('sv').onclick = async () => { let err = null;
+    for (const i of tab().querySelectorAll('[data-key]')) { const { error } = await sb.from('rates').update({value: Number(i.value)}).eq('key', i.dataset.key); if (error) err = error; }
+    for (const i of tab().querySelectorAll('[data-tier]')) { const { error } = await sb.from('tiers').update({price: parseInt(i.value,10)}).eq('tier', i.dataset.tier); if (error) err = error; }
+    document.getElementById('sm').textContent = err ? ('Помилка: ' + err.message) : 'Збережено ✓'; };
+}
+
+/* ---------- Журнал ---------- */
+async function ledger(){
+  const { data: l } = await sb.from('ledger').select('*').order('at',{ascending:false}).limit(60);
+  const { data: ev } = await sb.from('events').select('day,subj,coins').order('day',{ascending:false}).limit(2000);
+  const byDay = {}; (ev||[]).forEach(e=>{ const k=e.day+'|'+e.subj; byDay[k]=(byDay[k]||0)+Number(e.coins); });
+  const days = [...new Set((ev||[]).map(e=>e.day))].slice(0,14);
+  const subs = [...new Set((ev||[]).map(e=>e.subj))];
+  const bal = (await sb.from('ledger').select('amount')).data.reduce((s,x)=>s+Number(x.amount),0);
+  tab().innerHTML = `<div class="card"><b>Баланс: ${money(bal)} 🪙</b><div class="row" style="margin-top:8px"><input id="ba" type="number" placeholder="+/− монет" style="width:120px"><input id="bn" placeholder="За що (дитина побачить)" style="flex:1;min-width:200px"><button class="btn" id="bb">Додати</button></div></div>
+    <h2>Монети за навчання по днях</h2><div class="card"><table><tr><th>День</th>${subs.map(s=>`<th>${E(s)}</th>`).join('')}</tr>${days.map(d=>`<tr><td>${d}</td>${subs.map(s=>`<td>${money(byDay[d+'|'+s]||0)}</td>`).join('')}</tr>`).join('')}</table></div>
+    <h2>Рух монет</h2><div class="card"><table>${(l||[]).map(x=>`<tr><td class="mut">${fmtT(x.at)}</td><td>${E(x.kind)}</td><td>${E(x.note||'')}</td><td style="text-align:right">${x.amount>0?'+':''}${money(x.amount)}</td></tr>`).join('')}</table></div>`;
+  document.getElementById('bb').onclick = async () => { const a = Number(document.getElementById('ba').value), n = document.getElementById('bn').value.trim(); if (!a) return;
+    const { error } = await sb.from('ledger').insert({amount:a, kind:a>0?'bonus':'adjust', note:n||null}); if (error) alertBox(error.message); else ledger(); };
+}
+
+sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') start(); });
+start();
+</script>
+</body>
+</html>
