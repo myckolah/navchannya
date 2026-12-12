@@ -44,7 +44,15 @@ async function start(){
   if (!ok) { const r = await sb.rpc('claim_parent'); ok = r.data; }
   if (!ok) { app.innerHTML = `<div class="card">Ви увійшли як <b>${E(session.user.email)}</b>, але цю адресу ще не додано до батьків. Попросіть другого з батьків додати її.<p><button class="btn sec" id="out">Вийти</button></p></div>`; document.getElementById('out').onclick = async()=>{await sb.auth.signOut(); start();}; return; }
   shell(session.user.email);
+  purge();
 }
+/* Фото й голос зберігаються 30 днів після перевірки (rates.reading.keep_days); текст переказу й хвилини лишаються. */
+async function purge(){ try {
+  const { data } = await sb.rpc('reading_to_purge'); if (!data || !data.length) return;
+  const paths = data.flatMap(r => r.paths || []);
+  if (paths.length) { const { error } = await sb.storage.from('reading').remove(paths); if (error) return; }
+  await sb.rpc('reading_mark_purged', { p_ids: data.map(r => r.id) });
+} catch (e) {} }
 
 function loginView(msg){
   app.innerHTML = `<div class="card"><p>Вхід для батьків: на пошту прийде посилання.</p><div class="row"><input id="em" type="email" placeholder="ваша@пошта" style="flex:1;min-width:220px"><button class="btn" id="go">Надіслати посилання</button></div><p class="small mut" id="ms">${E(msg||'')}</p></div>`;
