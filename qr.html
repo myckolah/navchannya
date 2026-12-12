@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>QR-наклейки предметів</title>
+<style>
+ body{font-family:Nunito,system-ui,sans-serif;margin:16px;color:#1F2A44}
+ h1{font-size:20px;margin:0 0 4px}
+ .mut{color:#6b7280;font-size:13px;margin-bottom:12px}
+ .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+ .st{border:1px dashed #9ca3af;padding:10px 8px;text-align:center;break-inside:avoid;page-break-inside:avoid}
+ .st .em{font-size:28px}
+ .st b{display:block;font-size:14px;margin:4px 0 6px;min-height:34px}
+ .st svg{width:120px;height:120px}
+ button{font:inherit;padding:8px 14px;border-radius:10px;border:2px solid #1F2A44;background:#FFE2C2;cursor:pointer}
+ @media print{.noprint{display:none}body{margin:6mm}}
+</style>
+</head>
+<body>
+<div class="noprint">
+ <h1>QR-наклейки предметів</h1>
+ <div class="mut">Кожен QR-код відкриває предмет на сайті. Наріж по пунктиру й наклей на зошит чи підручник. Список предметів береться зі сторінки скарбнички, тож нові предмети з’являються тут самі.</div>
+ <p><button onclick="print()">🖨️ Надрукувати</button></p>
+</div>
+<div class="grid" id="g">Завантаження…</div>
+<script src="qrcode.js"></script>
+<script>
+(async()=>{
+ const g=document.getElementById('g');
+ try{
+  const src=await (await fetch('index.html',{cache:'no-store'})).text();
+  const block=(src.match(/const SUBJECTS\s*=\s*\[([\s\S]*?)\];/)||[])[1]||'';
+  const items=[...block.matchAll(/\{em:'([^']*)',\s*t:'([^']*)',\s*href:'([^']*)'\}/g)].map(m=>({em:m[1],t:m[2],href:m[3]}));
+  const base=location.href.replace(/[^/]*$/,'');
+  const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  g.innerHTML=items.map(x=>{let svg='';try{const q=qrcode(0,'M');q.addData(encodeURI(base+x.href));q.make();svg=q.createSvgTag(4,4)}catch(e){svg='(QR не вийшов)'}
+   return `<div class="st"><div class="em">${esc(x.em)}</div><b>${esc(x.t)}</b>${svg}</div>`}).join('')||'Предметів не знайдено.';
+ }catch(e){g.textContent='Не вдалося прочитати список предметів: '+e.message}
+})();
+</script>
+</body>
+</html>
