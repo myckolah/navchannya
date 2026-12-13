@@ -34,6 +34,24 @@ const Skarb = {
     }
     return sent;
   },
+  async wishes() { return Skarb.rpc('my_wishes', { p_token: Skarb.token() }); },
+  async uploadWish(blob) {
+    const path = 'wish/' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10) + '.jpg';
+    const r = await fetch(SKARB.url + '/storage/v1/object/toys/' + path, {
+      method: 'POST', headers: { apikey: SKARB.key, Authorization: 'Bearer ' + SKARB.key, 'Content-Type': 'image/jpeg', 'x-upsert': 'false' }, body: blob
+    });
+    if (!r.ok) throw new Error('upload ' + r.status + ' ' + (await r.text()).slice(0, 200));
+    return path;
+  },
+  async suggest(name, path) { return Skarb.rpc('toy_suggest', { p_token: Skarb.token(), p_name: name, p_photo_path: path }); },
+  async shrink(file, max) {
+    try {
+      const img = await createImageBitmap(file); const k = Math.min(1, (max || 1000) / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      return await new Promise(res => c.toBlob(res, 'image/jpeg', 0.82));
+    } catch (e) { return file; }
+  },
   photoUrl(path) { return path ? SKARB.url + '/storage/v1/object/public/toys/' + encodeURI(path) : ''; },
   coins(n) { return Math.floor(Number(n) || 0); },
   esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); },

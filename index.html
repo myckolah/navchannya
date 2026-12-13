@@ -27,6 +27,8 @@ input{font:inherit;font-size:20px;padding:12px;border:2px solid var(--line);bord
 .reveal .card{max-width:420px;text-align:center}.reveal img{max-width:100%;max-height:52vh;border-radius:14px;margin:10px 0}
 .shake{animation:sh .6s ease-in-out 3}@keyframes sh{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
 .err{color:#b5482b;margin-top:8px}.ok{color:#0f7a6c}
+.wish{display:flex;gap:10px;align-items:center}.wish img{width:52px;height:52px;object-fit:cover;border-radius:10px}.wish .st{margin-left:auto;white-space:nowrap}
+#wf img{max-width:100%;max-height:40vh;border-radius:12px;margin:8px 0}
 </style>
 </head>
 <body>
@@ -98,9 +100,40 @@ function render(s){
      <div>${E(t.price)} 🪙</div><div class="mut small">${t.left>0?'усередині сюрпризів: '+t.left:'поки порожня — скоро поповнення'}</div>
      <p><button class="btn" data-t="${E(t.tier)}" ${bal>=t.price&&t.left>0?'':'disabled'}>Відкрити</button></p></div>`).join('')}</div>
   ${(s.waiting||[]).length?`<h2>Чекають видачі</h2><div class="card list">${s.waiting.map(w=>`<div><span>🎁 ${E(w.toy)}</span><span class="mut small">покажи татові чи мамі</span></div>`).join('')}</div>`:''}
+  <h2>🧸 Мої бажанки</h2><div class="card" id="wishes"><p class="mut small">Сфотографуй іграшку, яку хочеш, — тато й мама подивляться і, можливо, покладуть її в скриню.</p><button class="btn" id="wadd">📸 Хочу таку іграшку</button><div id="wf"></div><div id="wl" class="list" style="margin-top:10px"></div></div>
   ${subjHtml()}
   <h2>Останнє</h2><div class="card list">${(s.recent||[]).map(r=>`<div><span>${r.kind==='chest'?'🎁 '+E(r.note||'скриня'):r.kind==='reading'?'📚 читання'+(r.note?': '+E(r.note):''):r.kind==='bonus'?'⭐ бонус'+(r.note?': '+E(r.note):''):'✏️ навчання'}</span><span class="${r.amount<0?'minus':'plus'}">${r.amount>0?'+':''}${(Math.round(r.amount*100)/100)}</span></div>`).join('')||'<div class="mut">Поки нічого — почни з будь-якого предмета!</div>'}</div>`;
   app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>openChest(b.dataset.t, s));
+  document.getElementById('wadd').onclick = wishForm;
+  loadWishes();
+}
+
+const WISH_ST = {waiting:'⏳ чекає', accepted:'✅ у скрині', declined:'🙅 не цього разу'};
+async function loadWishes(){
+  const wl = document.getElementById('wl'); if (!wl) return;
+  let list = []; try { list = await Skarb.wishes(); } catch (e) { wl.innerHTML = ''; return; }
+  wl.innerHTML = list.map(w=>`<div class="wish">${w.photo?`<img src="${Skarb.photoUrl(w.photo)}" alt="">`:'<span style="font-size:34px">🧸</span>'}<span>${E(w.name)}</span><span class="st small">${WISH_ST[w.state]||''}</span></div>`).join('');
+}
+function wishForm(){
+  const wf = document.getElementById('wf'); let blob = null;
+  wf.innerHTML = `<p><input type="file" id="wp" accept="image/*" capture="environment" style="font-size:16px"></p><div id="wv"></div>
+    <p><input id="wn" placeholder="Як називається іграшка?" maxlength="80"></p>
+    <button class="btn" id="ws">Надіслати мамі й татові</button> <button class="btn sec" id="wc">Скасувати</button><div class="err" id="we"></div>`;
+  document.getElementById('wp').onchange = async e => { const f = e.target.files[0]; if (!f) return; blob = await Skarb.shrink(f, 1000);
+    document.getElementById('wv').innerHTML = `<img src="${URL.createObjectURL(blob)}" alt="">`; };
+  document.getElementById('wc').onclick = () => { wf.innerHTML = ''; };
+  document.getElementById('ws').onclick = async () => {
+    const name = document.getElementById('wn').value.trim(), we = document.getElementById('we'), b = document.getElementById('ws');
+    if (!name) { we.textContent = 'Напиши, як називається іграшка.'; return; }
+    if (!blob) { we.textContent = 'Сфотографуй іграшку.'; return; }
+    b.disabled = true; we.textContent = '';
+    try {
+      const path = await Skarb.uploadWish(blob);
+      const r = await Skarb.suggest(name, path);
+      if (!r.ok) { we.textContent = r.reason === 'too_many' ? 'Тато й мама ще не подивились попередні бажанки. Зачекай трохи.' : 'Не вийшло, спробуй ще раз.'; b.disabled = false; return; }
+      wf.innerHTML = '<p class="ok">Надіслано! Тато й мама подивляться. 💌</p>'; loadWishes();
+    } catch (e) { we.textContent = 'Не вийшло надіслати. Перевір інтернет і спробуй ще раз.'; b.disabled = false; }
+  };
 }
 
 async function openChest(tier, s){
