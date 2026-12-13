@@ -1769,6 +1769,90 @@ price:[
 };
 MODS.forEach(m=>{const k=KENGURU23[m.id];if(k)m.olym.push(...k)});
 
+/* ---------- 2021/22 (3 клас), всеукраїнський етап ---------- */
+const KENGURU21={
+ord:[
+ // 2021 №3: значення з таблиці
+ ()=>{const S=['🔺','🟦','🟡'],Rw=['A','B','C'];const T=Rw.map(()=>S.map(()=>R(1,10)));
+  for(let g=0;g<100;g++){const p=[R(0,2),R(0,2)],q=[R(0,2),R(0,2)],r=[R(0,2),R(0,2)];const a=T[p[0]][p[1]],b=T[q[0]][q[1]],c=T[r[0]][r[1]];const ans=a-(b+c);if(ans<0||new Set([p+'',q+'',r+'']).size<3)continue;
+   const nm=x=>`${Rw[x[0]]}${S[x[1]]}`;
+   return ch(KG+`У таблиці ${nm([2,0])} = ${T[2][0]} (рядок ${Rw[2]}, стовпчик ${S[0]}). Знайди значення виразу <b>${nm(p)} − (${nm(q)} + ${nm(r)})</b>.<table class="rec"><tr><th></th>${S.map(s=>`<th>${s}</th>`).join('')}</tr>${T.map((rw,i)=>`<tr><th>${Rw[i]}</th>${rw.map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</table>`,
+    kgNum(ans,[a+b+c,a-b,a+b-c,ans+1,ans+2]),String(ans),`${nm(p)} = ${a}, ${nm(q)} = ${b}, ${nm(r)} = ${c}. ${a} − (${b} + ${c}) = ${ans}.`,true,'Знайди кожне число в таблиці: рядок — буква, стовпчик — фігура.')}
+  return KENGURU21.ord[0]()},
+ // 2021 №16: дві дії під фігурами
+ ()=>{const OP={'+':(a,b)=>a+b,'−':(a,b)=>a-b,'·':(a,b)=>a*b};const ks=Object.keys(OP);
+  for(let g=0;g<300;g++){const o1=P(ks),o2=P(ks);if(o1==o2)continue;const rows=[0,1,2].map(()=>[R(2,7),R(2,6),R(2,6)]);const val=(r,x,y)=>OP[y](OP[x](r[0],r[1]),r[2]);if(rows.some(r=>val(r,o1,o2)<0))continue;
+   const fits=[];for(const x of ks)for(const y of ks)if(x!=y&&rows.slice(0,2).every(r=>val(r,x,y)==val(r,o1,o2)))fits.push([x,y]);
+   const ansSet=new Set(fits.map(f=>val(rows[2],f[0],f[1])));if(ansSet.size!=1)continue;const ans=val(rows[2],o1,o2);
+   const L=r=>`(${r[0]} 🔺 ${r[1]}) 🟩 ${r[2]}`;
+   return ch(KG+`Дмитро замінив одну арифметичну дію знаком 🔺, а іншу — 🟩:<div class="eq">${L(rows[0])} = ${val(rows[0],o1,o2)}</div><div class="eq">${L(rows[1])} = ${val(rows[1],o1,o2)}</div><div class="eq">${L(rows[2])} = ?</div>Чому дорівнює «?»`,
+    kgNum(ans,[OP['+'](rows[2][0],rows[2][1])+rows[2][2],rows[2][0]*rows[2][1]+rows[2][2],ans+5,ans-3]),String(ans),`🔺 — це «${o1}», 🟩 — «${o2}»: перевір обидві рівності. Тоді (${rows[2][0]} ${o1} ${rows[2][1]}) ${o2} ${rows[2][2]} = ${ans}.`,true,'Спробуй по черзі різні дії для 🔺 у першій рівності.')}
+  return KENGURU21.ord[1]()}
+],
+num:[
+ // 2021 №4: найбільше число з карток двох кольорів
+ ()=>{const d=SH([1,2,3,4,5,6,7,8,9]);const G=d.slice(0,3),W=d.slice(3,6);let best=0;
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++)if(i!=j)for(const w of W)for(const pm of kgPerms([G[i],G[j],w])){const v=pm[0]*100+pm[1]*10+pm[2];if(v>best)best=v}
+  const card=(x,gr)=>`<span style="display:inline-block;padding:2px 8px;margin:2px;border:2px solid #555;border-radius:6px;background:${gr?'#bbb':'#fff'}">${x}</span>`;
+  const all=[...G,...W].sort((a,b)=>b-a);const wrong=all[0]*100+all[1]*10+all[2];
+  return ch(KG+`Ірина склала <b>найбільше</b> трицифрове число з двох <b>сірих</b> карток і однієї <b>білої</b>. Яке число вийшло?<br>${G.map(x=>card(x,1)).join('')} ${W.map(x=>card(x,0)).join('')}`,
+   kgNum(best,[wrong,best-9,best-90,best+9,Number(String(best).split('').reverse().join(''))].filter(x=>x>=100&&x<1000)),String(best),`Беремо дві найбільші сірі й найбільшу білу картку і ставимо цифри від більшої до меншої: ${best}.`,true,'Яку білу картку взяти? А які дві сірі?')},
+ // 2021 №8: скільки карток з наліпками
+ ()=>{const N=R(11,35);const c=Array(10).fill(0);for(let i=1;i<=N;i++)for(const ch of String(i))c[+ch]++;const ans=Math.max(...c);const dg=c.indexOf(ans);
+  return ch(KG+`На кожній картці по одній наліпці з кожною цифрою від 0 до 9 (усього 10 наліпок). Красунчик хоче пронумерувати сторінки щоденника від 1 до ${N}. Скільки найменше карток йому потрібно?`,
+   kgNum(ans,[Math.ceil(String(Array.from({length:N},(_,i)=>i+1).join('')).length/10),ans+1,ans-1,N]),String(ans),`Найчастіше трапляється цифра ${dg}: ${ans} ${ans<5?'рази':'разів'}. Кожна картка дає лише одну таку наліпку — тож потрібно ${ans}.`,true,'Яка цифра трапляється найчастіше?')},
+ // 2021 №12: скільки чисел із сумою цифр
+ ()=>{for(let g=0;g<50;g++){const h=R(1,9),S=R(h+1,h+9);const L=[];for(let n=h*100;n<h*100+100;n++){if(String(n).split('').reduce((a,b)=>a+ +b,0)==S)L.push(n)}if(L.length<2||L.length>9)continue;
+   return ch(KG+`Скільки є чисел від ${h*100} до ${h*100+99}, у яких сума цифр дорівнює ${S}?`,kgNum(L.length,[L.length+1,L.length-1,L.length+2,S]),String(L.length),`Це числа: ${L.join(', ')}.`,true,'Перша цифра '+h+', тож дві інші разом мають дати '+(S-h)+'.')}
+  return KENGURU21.num[2]()}
+],
+logic:[
+ // 2021 №5: пішохідний перехід
+ ()=>{const w=R(3,9);const opts=[`тільки ${w-1}`,`${w-1} або ${w+1}`,`тільки ${w}`,`${w-1}, ${w} або ${w+1}`,`тільки ${w+1}`];
+  return ch(KG+`На пішохідному переході чергуються червоні й білі смуги. Перша й остання смуги — одного кольору. Білих смуг ${w}. Скільки може бути червоних?`,opts,`${w-1} або ${w+1}`,`Якщо крайні смуги білі, червоних на одну менше: ${w-1}. Якщо крайні червоні — на одну більше: ${w+1}.`,true,'А якщо першою йде біла смуга? А якщо червона?')},
+ // 2021 №10: який м’яч найдешевший
+ ()=>{const C=['червоний','синій','білий','жовтий','зелений'],Cr=['червоного','синього','білого','жовтого','зеленого'];
+  for(let g=0;g<400;g++){const ord=SH([0,1,2,3,4]);const pos=c=>ord.indexOf(c);const pool=[];for(let i=0;i<5;i++)for(let j=0;j<5;j++)if(i!=j&&pos(i)<pos(j))pool.push([i,j]);
+   const cl=SH(pool).slice(0,R(3,4));const perms=kgPerms([0,1,2,3,4]).filter(p=>cl.every(([i,j])=>p.indexOf(i)<p.indexOf(j)));const ch0=new Set(perms.map(p=>p[0]));if(ch0.size!=1)continue;
+   const t=cl.map(([i,j])=>`${C[i][0].toUpperCase()+C[i].slice(1)} м’яч дешевший, ніж ${C[j]}.`);
+   return ch(KG+`У магазині п’ять м’ячів різних кольорів, усі різної ціни.<br>${t.join('<br>')}<br>Який м’яч найдешевший?`,C.slice(),C[ord[0]],`Найдешевший той, дешевшого за якого немає: ${C[ord[0]]}.`,true,'Постав м’ячі в ряд від дешевшого до дорожчого.')}
+  return KENGURU21.logic[1]()},
+ // 2021 №24: цукерки знайомим і незнайомим
+ ()=>{const b=R(3,7),g=R(3,7);const ans=b*g;
+  return ch(KG+`За столом ${pl(b,['хлопець','хлопці','хлопців'])} і ${pl(g,['дівчина','дівчини','дівчат'])}. Кожна дівчина дала по цукерці кожному <b>знайомому</b> хлопцю, а кожен хлопець — по цукерці кожній <b>незнайомій</b> дівчині. Тарілка спорожніла. Скільки цукерок було спочатку?`,
+   kgNum(ans,[b+g,2*b*g,b*g-b,ans+g]),String(ans),`Для кожної пари «хлопець — дівчина» віддано рівно одну цукерку: знайомі — від дівчини, незнайомі — від хлопця. Пар ${b} · ${g} = ${ans}.`,true,'Скільки цукерок припадає на одну пару «хлопець — дівчина»?')}
+],
+add:[
+ // 2021 №6: стрибки вперед і назад
+ ()=>{for(let g=0;g<100;g++){const j=Array.from({length:5},(_,i)=>(i%2?-1:1)*R(2,6));let p=0,ok=true;for(const x of j){p+=x;if(p<0)ok=false}if(!ok||p<1)continue;
+   return ch(KG+`Кенгуру стоїть біля стовпчика «СТАРТ» і робить 5 стрибків уздовж стежки: ${j.map(x=>x>0?`вперед на ${x} м`:`назад на ${-x} м`).join(', ')}. Біля якого стовпчика він опиниться?`,
+    kgNum(p,[j.reduce((a,b)=>a+Math.abs(b),0),p+2,p-2,p+1].map(Math.abs)).map(x=>x+' м від старту'),p+' м від старту',`${j.map((x,i)=>x>0?(i?'+ ':'')+x:'− '+(-x)).join(' ')} = ${p}.`,true,'Вперед — додавай, назад — віднімай.')}
+  return KENGURU21.add[0]()},
+ // 2021 №9: найбільше різних доданків
+ ()=>{const N=R(12,40);let k=0,s=0;while(s+k+1<=N){k++;s+=k}
+  return ch(KG+`Число ${N} записали як суму <b>найбільшої можливої</b> кількості <b>різних</b> натуральних чисел. Скільки доданків у цій сумі?`,kgNum(k,[k+1,k-1,k+2,Math.floor(N/2)]),String(k),`Беремо найменші: 1 + 2 + … + ${k} = ${s}${N-s?`, а решту ${N-s} додаємо до найбільшого доданка`:''}. Ще один доданок (${k+1}) вже не вміщується: ${s} + ${k+1} > ${N}.`,true,'Почни з найменших чисел: 1 + 2 + 3 + …')},
+ // 2021 №22: міста міняються мешканцями
+ ()=>{const a=R(3,8),b=a+R(1,2);const d=b-a;for(let n=1;n<100;n++){const A=100-Math.ceil(n/2)*a+Math.floor(n/2)*b;if(A==100&&n>1){
+   return ch(KG+`У містах А і Б було по 100 мешканців. Першого дня ${pl(a,['мешканець','мешканці','мешканців'])} переїхали з А до Б, другого — ${b} з Б до А, і так далі по черзі. Якого дня в містах уперше знову буде по 100 мешканців?`,
+    kgNum(n,[n-1,n+1,2*n,n+2]).map(x=>x+'-й'),n+'-й',`Рахуємо мешканців А по днях: ${Array.from({length:n},(_,i)=>100-Math.ceil((i+1)/2)*a+Math.floor((i+1)/2)*b).join(', ')}. Уперше 100 — на ${n}-й день.`,true,'Як змінюється кількість людей у місті А за два дні?')}}
+  return KENGURU21.add[1]()}
+],
+time:[
+ // 2021 №15: потяги на вокзалі
+ ()=>{const p=[60,30,20,15],[x,y,z]=SH(p).slice(0,3);const s=R(13,16)*60+R(1,5)*10-60,e=s+R(4,9)*10+60;const st=Math.ceil(s/60)*60;let n=0;for(const k of [x,y,z])for(let t=st;t<=e;t+=k)if(t>=s)n++;
+  return ch(KG+`Юля чекала на вокзалі з ${clk(s)} до ${clk(e)}. О ${clk(st)} одночасно відправилися три потяги. Далі потяг до Б іде кожні ${x} хв, до В — кожні ${y} хв, до Г — кожні ${z} хв. Скільки потягів відправилося, поки Юля чекала?`,
+   kgNum(n,[n-1,n+1,n-3,n+2]),String(n),[[x,'Б'],[y,'В'],[z,'Г']].map(([k,c])=>{const L=[];for(let t=st;t<=e;t+=k)L.push(clk(t));return `до ${c}: ${L.join(', ')}`}).join('; ')+`. Разом ${n}.`,true,'Випиши для кожного напрямку час відправлення.')}
+],
+move:[
+ // 2021 №18: малюк і тато кенгуру
+ ()=>{for(let g=0;g<100;g++){const v1=R(1,3),v2=R(v1+2,8),D=R(3,8)*v1*v2/ (v1*v2>12?2:1);if(D%v1||D%v2||D>60)continue;const t1=D/v1,t2=D/v2,ans=(t1-t2);
+   return ch(KG+`Малюк кенгуру й тато змагаються в забігу на ${D} м. Малюк стартує першим і стрибає на ${v1} м щосекунди. Тато стартує пізніше й стрибає на ${v2} м щосекунди. До фінішу вони дісталися одночасно. Скільки стрибків зробив малюк до того, як тато почав стрибати?`,
+    kgNum(ans,[t1,t2,ans+1,ans-1]),String(ans),`Малюк біг ${D} : ${v1} = ${t1} с, тато ${D} : ${v2} = ${t2} с. Тато стартував через ${t1} − ${t2} = ${ans} с, тобто після ${ans} стрибків малюка.`,true,'Скільки секунд біг кожен?')}
+  return KENGURU21.move[0]()}
+]
+};
+MODS.forEach(m=>{const k=KENGURU21[m.id];if(k)m.olym.push(...k)});
+
 /* ---------- state ---------- */
 const TESTN=40,SHORTN=10,DAILYN=12,WIN=10,NEED=8;
 const LS='m3p50',LSE='m3ev';
