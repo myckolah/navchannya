@@ -32,7 +32,7 @@
  try{
   const src=await (await fetch('index.html',{cache:'no-store'})).text();
   const block=(src.match(/const SUBJECTS\s*=\s*\[([\s\S]*?)\];/)||[])[1]||'';
-  const items=[...block.matchAll(/\{em:'([^']*)',\s*t:'([^']*)',\s*href:'([^']*)'\}/g)].map(m=>({em:m[1],t:m[2],href:m[3]}));
+  const items=[...block.matchAll(/\{em:'([^']*)',\s*t:'([^']*)',\s*href:'([^']*)'(?:,\s*n:'([^']*)')?(?:,\s*p:'([^']*)')?\}/g)].map(m=>({em:m[1],t:(m[4]?m[4]+(m[4].includes('.')?' ':'. '):'')+m[2],href:m[3]}));
   const base=location.href.replace(/[^/]*$/,'');
   const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   g.innerHTML=items.map(x=>{let svg='';try{const q=qrcode(0,'M');q.addData(encodeURI(base+x.href));q.make();svg=q.createSvgTag(4,4)}catch(e){svg='(QR не вийшов)'}
