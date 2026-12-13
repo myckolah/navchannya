@@ -33,6 +33,13 @@ const getR = () => { try { return JSON.parse(localStorage.getItem(RK) || 'null')
 const setR = v => v ? localStorage.setItem(RK, JSON.stringify(v)) : localStorage.removeItem(RK);
 const fmt = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 
+/* Норма читання на сьогодні: повна норма хвилин = мала скриня (005_reading_norm.sql). */
+let NORM = null;
+async function showNorm(){
+  try { if (!NORM) NORM = await Skarb.rpc('reading_today', {}); } catch (e) { return; }
+  const el = document.getElementById('norm'); if (!el || !NORM || !NORM.norm) return;
+  el.innerHTML = `<p style="margin:10px 0 0">🎯 Сьогодні норма: <b>${E(NORM.norm)} хв</b> = 🎁 мала скриня</p><p class="mut small" style="margin:4px 0 0">Дві норми — дві скрині. Менше за норму не рахується.</p>`;
+}
 function view(){
   clearInterval(timerId);
   if (!Skarb.token()) { app.innerHTML = `<div class="card">Спершу прив’яжи цей пристрій у <a href="index.html">Скарбничці</a>.</div>`; return; }
@@ -40,7 +47,8 @@ function view(){
   const r = getR();
   if (!r) {
     app.innerHTML = `<div class="card"><p>Яку книжку читаєш?</p><p><input id="book" placeholder="Назва книжки" maxlength="120"></p>
-      <button class="btn" id="st">▶️ Почати читати</button><p class="mut small">Читай скільки хочеш. Наприкінці сфотографуй прочитані сторінки і розкажи, про що читав.</p></div>`;
+      <button class="btn" id="st">▶️ Почати читати</button><p class="mut small">Читай скільки хочеш. Наприкінці сфотографуй прочитані сторінки і розкажи, про що читав.</p><div id="norm"></div></div>`;
+    showNorm();
     document.getElementById('st').onclick = () => { const b = document.getElementById('book').value.trim(); if (!b) { document.getElementById('book').focus(); return; }
       setR({book: b, started: Date.now()}); view(); };
     return;
@@ -48,7 +56,8 @@ function view(){
   if (!r.ended) {
     app.innerHTML = `<div class="card"><p>«${E(r.book)}»</p><div class="timer" id="tm">${fmt(Date.now() - r.started)}</div>
       <p style="text-align:center"><button class="btn red" id="fin">⏹ Закінчив читати</button></p>
-      <p class="mut small" style="text-align:center">Таймер іде, навіть якщо закрити сторінку.</p></div>`;
+      <p class="mut small" style="text-align:center">Таймер іде, навіть якщо закрити сторінку.</p><div id="norm" style="text-align:center"></div></div>`;
+    showNorm();
     timerId = setInterval(() => { const t = document.getElementById('tm'); if (t) t.textContent = fmt(Date.now() - r.started); }, 1000);
     document.getElementById('fin').onclick = () => { r.ended = Date.now(); setR(r); view(); };
     return;
