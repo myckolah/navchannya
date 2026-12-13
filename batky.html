@@ -68,10 +68,21 @@ function shell(email){
   app.innerHTML = `<div class="row" style="justify-content:space-between"><span class="mut small">${E(email)}</span><button class="btn sec small" id="out">Вийти</button></div>
     <div class="tabs">${tabs.map(([k,t])=>`<button data-k="${k}" class="${k===TAB?'on':''}">${t}</button>`).join('')}</div><div id="tab"></div>`;
   document.getElementById('out').onclick = async()=>{await sb.auth.signOut(); start();};
-  app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{TAB=b.dataset.k; shell(email);});
+  app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{TAB=b.dataset.k; RETRIED=false; shell(email);});
   ({reading, draws, toys, devices, rates, ledger})[TAB]();
 }
 const tab = () => document.getElementById('tab');
+/* Якщо запит пішов без входу (сесія в браузері застаріла) — оновлюємо сесію один раз, інакше просимо увійти знову. */
+let RETRIED = false;
+async function errView(error){
+  if (error && (error.code === '42501' || error.code === 'PGRST301' || /permission denied|JWT/i.test(error.message || ''))) {
+    if (!RETRIED) { RETRIED = true; const { data, error: e2 } = await sb.auth.refreshSession(); if (!e2 && data && data.session) return shell(data.session.user.email); }
+    tab().innerHTML = '<div class="card err">Вхід застарів. <button class="btn small" id="relog">Увійти знову</button></div>';
+    document.getElementById('relog').onclick = async () => { RETRIED = false; await sb.auth.signOut(); loginView(); };
+    return;
+  }
+  tab().innerHTML = `<div class="err">${E(error.message)}</div>`;
+}
 
 /* ---------- Читання ---------- */
 async function signed(path){ if(!path) return null; const { data } = await sb.storage.from('reading').createSignedUrl(path, 3600); return data && data.signedUrl; }
@@ -79,7 +90,7 @@ async function reading(){
   await sb.rpc('reading_auto').catch(()=>{});
   const { data: rows, error } = await sb.from('reading').select('*').in('status',['pending','retry']).order('created_at');
   const { data: done } = await sb.from('reading').select('*').not('status','in','(pending,retry)').order('decided_at',{ascending:false}).limit(10);
-  if (error) { tab().innerHTML = `<div class="err">${E(error.message)}</div>`; return; }
+  if (error) { errView(error); return; }
   let h = rows.length ? '' : '<div class="card mut">Немає читання на перевірку.</div>';
   for (const r of rows) {
     const ph = await Promise.all((r.photo_paths||[]).map(signed)); const au = await signed(r.audio_path);
@@ -103,7 +114,7 @@ function alertBox(m){ const d=document.createElement('div'); d.className='card e
 async function draws(){
   const { data, error } = await sb.from('draws').select('id,at,status,price,tier,toys(name,photo_path)').eq('status','waiting').order('at');
   const { data: last } = await sb.from('draws').select('at,given_at,status,toys(name)').neq('status','waiting').order('at',{ascending:false}).limit(10);
-  if (error) { tab().innerHTML = `<div class="err">${E(error.message)}</div>`; return; }
+  if (error) { errView(error); return; }
   tab().innerHTML = (data.length?data.map(d=>`<div class="card toy">${d.toys&&d.toys.photo_path?`<img src="${Skarb.photoUrl(d.toys.photo_path)}">`:''}<div style="flex:1"><b>${E(d.toys&&d.toys.name)}</b><div class="small mut">${fmtT(d.at)} · ${d.price} 🪙</div></div>
       <button class="btn" data-a="given" data-id="${d.id}">Видано</button><button class="btn sec" data-a="replace" data-id="${d.id}" title="Іграшки фізично немає — витягнути іншу з тієї ж скрині без доплати">Замінити</button></div>`).join(''):'<div class="card mut">Нічого не чекає видачі.</div>')
    + `<h2>Історія</h2><div class="card"><table>${(last||[]).map(d=>`<tr><td>${E(d.toys&&d.toys.name)}</td><td>${({given:'видано',replaced:'замінено'})[d.status]||d.status}</td><td class="mut">${fmtT(d.given_at||d.at)}</td></tr>`).join('')||'<tr><td class="mut">—</td></tr>'}</table></div>`;
@@ -114,7 +125,7 @@ async function draws(){
 async function toys(){
   const { data: tiers } = await sb.from('tiers').select('*').order('sort');
   const { data: list, error } = await sb.from('toys').select('*').neq('status','removed').order('created_at');
-  if (error) { tab().innerHTML = `<div class="err">${E(error.message)}</div>`; return; }
+  if (error) { errView(error); return; }
   const st = {available:'у скрині', drawn:'витягнуто, чекає видачі', given:'видано', declined:'не для скрині'};
   const wl = list.filter(x=>x.status==='wish');
   const wishHtml = wl.length ? `<h2>📸 Нові фото від дитини (${wl.length})</h2>` + wl.map(x=>`<div class="card toy" style="margin-bottom:8px">${x.photo_path?`<img src="${Skarb.photoUrl(x.photo_path)}">`:'<span style="font-size:40px">🧸</span>'}<div style="flex:1"><b>${E(x.name)}</b><div class="small mut">дитина сфотографувала ${new Date(x.suggested_at).toLocaleDateString('uk-UA')}</div>
@@ -140,7 +151,7 @@ async function shrink(file){ try { const img = await createImageBitmap(file); co
 /* ---------- Пристрої ---------- */
 async function devices(){
   const { data, error } = await sb.from('devices').select('*').order('created_at');
-  if (error) { tab().innerHTML = `<div class="err">${E(error.message)}</div>`; return; }
+  if (error) { errView(error); return; }
   tab().innerHTML = `<div class="card"><b>Прив’язати пристрій дитини</b><p class="small mut">Відкрийте на пристрої дитини сторінку скарбнички й введіть код або відскануйте QR-код телефоном дитини.</p>
      <div class="row"><button class="btn" id="c1">Код на 10 хвилин</button><button class="btn sec" id="c30">Запасний код на 30 днів</button></div><div id="code" style="margin-top:10px"></div></div>
     <h2>Прив’язані пристрої</h2><div class="card"><table>${data.map(d=>`<tr><td>${E(d.name)}</td><td class="mut">${d.long_lived?'запасний код':''}</td><td class="mut">був ${fmtT(d.last_seen)||'—'}</td><td>${d.revoked_at?'<span class="badge">відкликано</span>':`<button class="btn red small" data-rv="${d.id}">Відкликати</button>`}</td></tr>`).join('')||'<tr><td class="mut">Поки жодного</td></tr>'}</table></div>`;
