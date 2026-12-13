@@ -1620,6 +1620,90 @@ ang:[
 };
 MODS.forEach(m=>{const k=KENGURU[m.id];if(k)m.olym.push(...k)});
 
+/* ---------- 2024/25 (3 клас), всеукраїнський етап ---------- */
+const hm=m=>`${Math.floor(m/60)} год ${String(m%60).padStart(2,'0')} хв`, clk=m=>`${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`;
+const KENGURU24={
+t26:[
+ // 2024 №3: зафарбувати рядки й стовпчики
+ ()=>{const Rr=R(3,5),C=R(4,8),a=R(1,Rr-2),b=R(1,Math.min(2,C-2));const ans=(Rr-a)*(C-b);
+  return ch(KG+`У таблиці ${Rr} ${Rr<5?'рядки':'рядків'} по ${pl(C,['клітинка','клітинки','клітинок'])} — усього ${Rr*C} білих клітинок. Іринка зафарбовує ${pl(a,['рядок','рядки','рядків'])} і ${pl(b,['стовпчик','стовпчики','стовпчиків'])}. Скільки клітинок залишаться білими?`,
+   kgNum(ans,[Rr*C-a*C-b*Rr,Rr*C-a-b,ans+a*b,ans-b,ans+Rr]),String(ans),`Залишаються ${pl(Rr-a,['рядок','рядки','рядків'])} (${Rr} − ${a}) по ${pl(C-b,['клітинка','клітинки','клітинок'])} (${C} − ${b}): ${Rr-a} · ${C-b} = ${ans}.`,true,'Подумки викинь зафарбовані рядки й стовпчики — яка таблиця залишиться?')}
+],
+time:[
+ // 2024 №5: коли вчився найдовше
+ ()=>{const D=['понеділок','вівторок','середу','четвер','п’ятницю'],DN=['Понеділок','Вівторок','Середа','Четвер','П’ятниця'];
+  for(let g=0;g<200;g++){const rows=D.map(()=>{const s=R(16*12,18*12)*5,d=R(13,20)*5;return[s,s+d,d]});const mx=Math.max(...rows.map(r=>r[2]));if(rows.filter(r=>r[2]==mx).length!=1)continue;const k=rows.findIndex(r=>r[2]==mx);
+   return ch(KG+`Дмитро записав, коли робив домашнє завдання. У який день він учився найдовше?<table class="rec"><tr><th>День</th><th>Початок</th><th>Кінець</th></tr>${rows.map((r,i)=>`<tr><td>${DN[i]}</td><td>${clk(r[0])}</td><td>${clk(r[1])}</td></tr>`).join('')}</table>`,
+    D.map(d=>'У '+d),'У '+D[k],rows.map((r,i)=>`${DN[i]}: ${hm(r[2])}`).join('; ')+'.',true,'Порахуй для кожного дня, скільки хвилин минуло від початку до кінця.')}
+  return KENGURU24.time[0]()},
+ // 2024 №15: годинник відстає / поспішає
+ ()=>{const a=R(2,8)*5,b=R(1,6)*5,T=R(6*12,9*12)*5;const ans=T+a+b;
+  return ch(KG+`Один годинник відстає на ${a} хв і показує ${hm(T)}. Що показує інший годинник, який поспішає на ${b} хв?`,
+   [ans,T+b,T-a+b,T+a,ans+10,ans-10,T].filter((v,i,s)=>s.indexOf(v)==i).slice(0,5).filter((v,i,s)=>s.indexOf(v)==i).sort((x,y)=>x-y).map(hm),hm(ans),`Точний час: ${hm(T)} + ${a} хв = ${hm(T+a)}. Другий годинник поспішає: ${hm(T+a)} + ${b} хв = ${hm(ans)}.`,true,'Спочатку знайди точний час.')}
+],
+add:[
+ // 2024 №6: лікувальна квітка
+ ()=>{const N=['Перша','Друга','Третя','Четверта','П’ята'];for(let g=0;g<200;g++){const k=R(0,4);const fl=N.map((_,i)=>{const p=Array.from({length:R(3,4)},()=>R(1,20));const s=p.reduce((a,b)=>a+b,0);return[p,i==k?s:s+P([-10,-1,1,2,10])]});if(fl.some(f=>f[1]<1))continue;
+   return ch(KG+`На лузі одна з п’яти квіток лікувальна: у неї сума чисел на пелюстках дорівнює числу на листку. Яка квітка лікувальна?<br>${fl.map((f,i)=>`🌸 <b>${N[i]}</b>: пелюстки ${f[0].join(', ')}; листок ${f[1]}`).join('<br>')}`,
+    N,N[k],fl.map((f,i)=>`${N[i]}: ${f[0].join(' + ')} = ${f[0].reduce((a,b)=>a+b,0)}${i==k?' ✓':' ≠ '+f[1]}`).join('; ')+'.',true,'Додай пелюстки кожної квітки й порівняй з листком.')}
+  return KENGURU24.add[0]()},
+ // 2024 №8: які дві картки забрати
+ ()=>{for(let g=0;g<300;g++){const c=SH([...Array(18)].map((_,i)=>i+2)).slice(0,5).sort((a,b)=>a-b);const tot=c.reduce((a,b)=>a+b,0);const prs=[];for(let i=0;i<5;i++)for(let j=i+1;j<5;j++)prs.push([c[i],c[j]]);
+   const pick=P(prs),S=tot-pick[0]-pick[1];const ok=prs.filter(p=>tot-p[0]-p[1]==S);if(ok.length!=1)continue;const opts=SH([pick,...SH(prs.filter(p=>p!=pick)).slice(0,4)]).map(p=>p.join(' і '));
+   return ch(KG+`В Олега картки з числами ${c.join(', ')}. Які дві картки він має забрати, щоб сума чисел на решті карток дорівнювала ${S}?`,opts,pick.join(' і '),`Сума всіх карток ${tot}. Забрати треба ${tot} − ${S} = ${tot-S}: ${pick[0]} + ${pick[1]} = ${tot-S}.`,true,'Спочатку додай усі картки.')}
+  return KENGURU24.add[1]()},
+ // 2024 №23: магічні прийоми ×2 і −k
+ ()=>{for(let g=0;g<200;g++){const s=R(3,12),k=R(2,5),t=R(10,40);if(t==s)continue;const seen=new Map([[s,0]]);let q=[s];while(q.length){const x=q.shift(),d=seen.get(x);for(const y of [x*2,x-k])if(y>0&&y<200&&!seen.has(y)){seen.set(y,d+1);q.push(y)}}
+   const ans=seen.get(t);if(!ans||ans<3||ans>5)continue;
+   return ch(KG+`У Руслана ${pl(s,['цукерка','цукерки','цукерок'])}, а треба рівно ${t}. Він знає два чарівні прийоми: один <b>подвоює</b> кількість цукерок, другий <b>зменшує її на ${k}</b>. Яка найменша кількість прийомів потрібна?`,
+    kgNum(ans,[ans+1,ans+2,ans-1,ans+3]),String(ans),`Найкоротший шлях має ${ans} ${ans<5?'прийоми':'прийомів'} (перевір перебором: менше не виходить).`,true,'Іди від кінця: з якого числа можна отримати '+t+'?')}
+  return KENGURU24.add[2]()}
+],
+logic:[
+ // 2024 №10: шеренга
+ ()=>{const k=R(5,15),j=P([2,4,6]);if(2*k-1-j<k)return KENGURU24.logic[0]();const after=2*k-1,before=after-j;const kid=P(KIDS);
+  return ch(KG+`На фізкультурі ${kid[0]} ${kid[1]=='f'?'стояла':'стояв'} ${k}-м у шерензі. Потім у кінець шеренги стало ще ${{2:'двоє',4:'четверо',6:'шестеро'}[j]} дітей, і ${kid[0]} ${kid[1]=='f'?'опинилася':'опинився'} рівно посередині. Скільки дітей було в шерензі спочатку?`,
+   kgNum(before,[after,2*k,before+1,before-1,2*k-j]),String(before),`Посередині: перед ${kid[1]=='f'?'нею':'ним'} ${k-1} і після ${k-1}, тож тепер у шерензі ${pl(after,['дитина','дитини','дітей'])}. Спочатку: ${after} − ${j} = ${before}.`,true,'Якщо стоїш посередині, скільки людей позаду?')}
+],
+rem:[
+ // 2024 №17: упаковки по 5, 9, 10
+ ()=>{const A=[5,9,10];for(let g=0;g<200;g++){const N=R(30,70);const xs=new Set();for(let x=0;9*x<=N;x++){const r=N-9*x;if(r%5==0)xs.add(x)}if(xs.size!=1)continue;const ans=[...xs][0];if(ans==0)continue;
+   return ch(KG+`Апельсини продають в упаковках по 5, по 9 і по 10 штук. Петро хоче купити рівно ${pl(N,['апельсин','апельсини','апельсинів'])}. Скільки упаковок по 9 йому потрібно?`,
+    kgNum(ans,[ans+5,ans+1,ans+2,Math.floor(N/9),ans+3]),String(ans),`Упаковки по 5 і по 10 дають число, що закінчується на 0 або 5. Тож ${N} − 9 · ? має ділитися на 5: це ${N} − ${9*ans} = ${N-9*ans}. Інша кількість не підходить.`,true,'Що спільного в числах 5 і 10?')}
+  return KENGURU24.rem[0]()}
+],
+eqn:[
+ // 2024 №18: однакові цифри під квадратиками
+ ()=>{const sq='<span style="display:inline-block;width:.9em;height:1.05em;background:#E53935;border-radius:3px;vertical-align:-2px"></span>';
+  for(let g=0;g<100;g++){const d=R(1,6),u=R(1,9),w=R(1,9);if(u==d||w==d)continue;const L=10*d+u+11*d+10*w+d;const ans=d+11*d+d;
+   return ch(KG+`Марійка заклеїла <b>однакові</b> цифри червоними квадратиками:<div class="eq">${sq}${u} + ${sq}${sq} + ${w}${sq} = ${L}</div>Чому дорівнює <span class="eq" style="display:inline">${sq} + ${sq}${sq} + ${sq}</span>?`,
+    kgNum(ans,[d,2*d,ans+13,ans-13,L-ans]),String(ans),`Під квадратиками цифра ${d}: ${d}${u} + ${d}${d} + ${w}${d} = ${L}. Тоді ${d} + ${d}${d} + ${d} = ${ans}.`,true,'Спробуй підставити 1, 2, 3… замість квадратика.')}
+  return KENGURU24.eqn[0]()}
+],
+num:[
+ // 2024 №19: скільки разів цифра в номерах квартир
+ ()=>{const cnt=(n,d)=>{let c=0;for(let i=1;i<=n;i++)for(const ch of String(i))if(+ch==d)c++;return c};
+  for(let g=0;g<200;g++){const d=R(1,9),n=R(15,99);const k=cnt(n,d);   const ns=[];for(let m=1;m<=120;m++)if(cnt(m,d)==k)ns.push(m);if(ns.length!=1||k<4)continue;
+   return ch(KG+`Квартири в будинку пронумеровані підряд від 1. Кенгуру нарахував у всіх номерах рівно ${k} ${k<5?'цифри':'цифр'} ${d}. Скільки квартир у будинку?`,
+    kgNum(n,[n+1,n+2,n-1,n+3,n-2]),String(n),`Випиши номери з цифрою ${d} по черзі й рахуй цифри: на номері ${n} набирається рівно ${k}, а наступний номер з цифрою ${d} дав би більше.`,true,'Випиши номери, в яких є цифра '+d+', і рахуй кожну цифру.')}
+  return KENGURU24.num[0]()}
+],
+per:[
+ // 2024 №21: периметр сірого прямокутника
+ ()=>{for(let g=0;g<100;g++){const a=R(2,5),b=R(2,6),W=a+b,h=R(3,8),gh=R(2,6),H=h+gh;const Pw=2*(W+h),ans=2*(a+gh);const sc=14;
+   const svg=`<svg viewBox="0 0 ${W*sc+90} ${H*sc+50}" width="${W*sc+90}" style="display:block;margin:6px auto"><rect x="50" y="20" width="${a*sc}" height="${gh*sc}" fill="#ddd" stroke="#2E7D32" stroke-width="2"/><text x="${50+a*sc/2}" y="${20+gh*sc/2+5}" text-anchor="middle" font-size="14">?</text><rect x="50" y="${20+gh*sc}" width="${W*sc}" height="${h*sc}" fill="#fff" stroke="#2E7D32" stroke-width="2"/><text x="${50+a*sc/2}" y="14" text-anchor="middle" font-size="12">${a} см</text><text x="${50+a*sc+b*sc/2}" y="${16+gh*sc}" text-anchor="middle" font-size="12">${b} см</text><text x="22" y="${20+H*sc/2}" text-anchor="middle" font-size="12" transform="rotate(-90 22 ${20+H*sc/2})">${H} см</text></svg>`;
+   return ch(KG+`Периметр білого прямокутника ${Pw} см. Який периметр сірого прямокутника?${svg}`,kgNum(ans,[2*(a+h),2*(W+gh),ans+2,ans-2,Pw-ans]).map(v=>v+' см'),ans+' см',`Ширина білого: ${a} + ${b} = ${W} см, висота: ${Pw} : 2 − ${W} = ${h} см. Висота сірого: ${H} − ${h} = ${gh} см. Периметр сірого: (${a} + ${gh}) · 2 = ${ans} см.`,true,'Знайди спочатку ширину й висоту білого прямокутника.')}
+  return KENGURU24.per[0]()}
+],
+price:[
+ // 2024 №22: печиво й вафлі
+ ()=>{const p=R(9,30),w=R(5,p-2);const A=2*p+w,B=p+2*w,ans=p-w;
+  return ch(KG+`Дві пачки печива й одна пачка вафель коштують ${pl(A,['гривню','гривні','гривень'])}, а одна пачка печива й дві пачки вафель — ${pl(B,['гривню','гривні','гривень'])}. На скільки пачка печива дорожча за пачку вафель?`,
+   kgNum(ans,[p,w,A-B+2,ans+4,ans-2]).map(v=>v+' грн'),ans+' грн',`Порівняй покупки: у першій на одну пачку печива більше, а вафель на одну менше. Різниця цін ${A} − ${B} = ${ans} грн — це і є різниця між печивом і вафлями.`,true,'Чим відрізняються дві покупки?')}
+]
+};
+MODS.forEach(m=>{const k=KENGURU24[m.id];if(k)m.olym.push(...k)});
+
 /* ---------- state ---------- */
 const TESTN=40,SHORTN=10,DAILYN=12,WIN=10,NEED=8;
 const LS='m3p50',LSE='m3ev';

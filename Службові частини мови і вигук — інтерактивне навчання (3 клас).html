@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Службові частини мови і вигук — інтерактивне навчання (3 клас)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#fbf7ef; --paper:#ffffff; --ink:#1f2433; --muted:#6b7080; --line:#e8e1d2;
+  --p:#7c3aed; --r:#e5484d; --s:#d97706; --e:#2563eb; --st:#16a34a;
+  --ok:#16a34a; --bad:#dc2626; --accent:#0f766e;
+  --radius:16px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Nunito',system-ui,sans-serif;font-size:17px;line-height:1.5}
+body{background-image:linear-gradient(transparent 31px,#efe7d6 32px);background-size:100% 32px}
+.wrap{max-width:820px;margin:0 auto;padding:20px 16px 80px}
+h1,h2,h3{line-height:1.2;margin:0 0 .4em}
+h1{font-size:30px;font-weight:900}
+h2{font-size:24px;font-weight:900}
+h3{font-size:19px;font-weight:800}
+p{margin:.4em 0 .8em}
+button{font-family:inherit;font-size:inherit;cursor:pointer}
+.card{background:var(--paper);border:2px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:0 3px 0 var(--line)}
+.muted{color:var(--muted)}
+.hero{display:grid;gap:14px}
+.hero .card{padding:22px}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px}
+.lg{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#faf8f3;border:1px solid var(--line);font-weight:700}
+.lg svg{flex:none}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.stars-total{font-weight:900;font-size:18px;background:#fff3c4;border:2px solid #f2d675;border-radius:999px;padding:6px 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:16px}
+.lesson-card{text-align:left;background:var(--paper);border:2px solid var(--line);border-radius:var(--radius);padding:14px 16px;box-shadow:0 3px 0 var(--line);transition:transform .12s, box-shadow .12s;display:flex;flex-direction:column;gap:6px;min-height:118px}
+.lesson-card:hover{transform:translateY(-2px);box-shadow:0 5px 0 var(--line)}
+.lesson-card .num{font-size:13px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.lesson-card .t{font-weight:900;font-size:18px}
+.lesson-card .st{margin-top:auto;font-size:18px;letter-spacing:2px}
+.lesson-card.final{background:#eefaf6;border-color:#9fdcc8;box-shadow:0 3px 0 #9fdcc8}
+.lesson-card.done{border-color:#c9e7cf}
+.lesson-card.rq{background:#fff6e6;border-color:#f2c879;box-shadow:0 3px 0 #f2c879}
+.card.rep{border-color:#f2c879}
+.btn{border:none;border-radius:12px;padding:12px 20px;font-weight:800;background:var(--accent);color:#fff;box-shadow:0 3px 0 #0b5049}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #0b5049}
+.btn.ghost{background:#fff;color:var(--ink);border:2px solid var(--line);box-shadow:0 3px 0 var(--line)}
+.btn.small{padding:8px 14px;font-size:15px}
+.bar{height:10px;border-radius:99px;background:#eee6d6;overflow:hidden;flex:1}
+.bar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.lhead{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.rule{border-left:6px solid var(--accent);background:#f0faf7;padding:12px 14px;border-radius:0 12px 12px 0;margin:12px 0;font-weight:700}
+.rule.warn{border-color:#d97706;background:#fff7e8}
+.ex{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:flex-end;margin:12px 0}
+.ex .cap{font-size:14px;color:var(--muted);text-align:center;margin-top:4px}
+.steps{counter-reset:s;list-style:none;padding:0;margin:10px 0}
+.steps li{counter-increment:s;position:relative;padding:6px 0 6px 42px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:4px;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;font-weight:900;display:grid;place-items:center}
+.task-q{font-size:20px;font-weight:800;margin-bottom:12px}
+.task-n{font-size:14px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+.opts{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:8px}
+.opt{border:2px solid var(--line);background:#fff;border-radius:12px;padding:12px 14px;font-weight:800;font-size:18px;box-shadow:0 3px 0 var(--line);text-align:center}
+.opt:hover{border-color:#cfc5b0}
+.opt.ok{background:#e8f7ec;border-color:var(--ok);color:#0d5a26}
+.opt.bad{background:#fdecec;border-color:var(--bad);color:#8a1414;animation:shake .3s}
+.opt:disabled{cursor:default}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.big{font-size:30px;font-weight:900;letter-spacing:.04em;margin:6px 0 14px;text-align:center}
+.big u{text-decoration:none;color:var(--accent);border-bottom:3px dashed var(--accent);padding:0 4px}
+.fb{margin-top:14px;padding:12px 14px;border-radius:12px;font-weight:700;display:none}
+.fb.show{display:block}
+.fb.ok{background:#e8f7ec;color:#0d5a26}
+.fb.bad{background:#fdecec;color:#8a1414}
+.fb.info{background:#eef3ff;color:#1e3a8a}
+.actions{display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+/* WORD RENDERING */
+.word{display:inline-flex;align-items:flex-end;gap:4px;font-size:30px;font-weight:900;padding:4px 2px 0}
+.word.sm{font-size:22px;gap:2px}
+.word.sm .row,.word.sm .stemwrap{gap:2px}
+.stemwrap{display:inline-flex;gap:4px;position:relative;padding-bottom:14px}
+.stemwrap > svg.stemline{position:absolute;left:0;right:0;bottom:0;width:100%;height:12px;overflow:visible}
+.grp{display:inline-flex;flex-direction:column;align-items:stretch}
+.grp .sign{height:16px;width:0;min-width:100%;overflow:visible;display:block}
+.word.sm .grp .sign{height:12px}
+.row{display:inline-flex;gap:4px}
+.endwrap{display:inline-flex;gap:4px;padding-bottom:14px;align-items:flex-end}
+.tile{min-width:30px;height:46px;padding:0 4px;border:2px solid transparent;border-radius:9px;background:transparent;font-weight:900;font-size:inherit;color:inherit;display:inline-grid;place-items:center;line-height:1}
+.word.sm .tile{min-width:18px;height:32px;padding:0 1px;border-width:2px;border-radius:6px}
+.word.int .tile{background:#fff;border-color:var(--line);box-shadow:0 2px 0 var(--line)}
+.word.int .tile:hover{border-color:#bdb3a0}
+.word.int .tile.sel{background:#fff3c4;border-color:#e0b72c;box-shadow:0 2px 0 #e0b72c}
+.word.int .tile:disabled{cursor:default;background:transparent;border-color:transparent;box-shadow:none}
+.tile.slot{min-width:30px;border:2px dashed #c9bfa9 !important;color:#c9bfa9}
+.word.sm .tile.slot{min-width:18px}
+.grp.rev-e .row{outline:3px solid var(--e);outline-offset:1px;border-radius:7px}
+.c-p{color:var(--p)} .c-r{color:var(--r)} .c-s{color:var(--s)} .c-e{color:var(--e)}
+.flash-bad{animation:shake .3s}
+/* SORT */
+.sort-list{display:grid;gap:10px}
+.sort-item{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:#fff}
+.sort-item .w{font-weight:900;font-size:19px;flex:1 1 180px}
+.sort-item .bk{display:flex;gap:8px;flex-wrap:wrap}
+.sort-item .bk button{border:2px solid var(--line);background:#faf8f3;border-radius:10px;padding:6px 12px;font-weight:800;font-size:15px}
+.sort-item.ok{border-color:var(--ok);background:#f2fbf4}
+.sort-item.ok .bk button{display:none}
+.sort-item .res{font-weight:800;color:var(--ok);display:none}
+.sort-item.ok .res{display:inline}
+.sort-item.bad{animation:shake .3s;border-color:var(--bad)}
+.parse-steps{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
+.parse-steps span{font-size:13px;font-weight:800;padding:4px 10px;border-radius:99px;background:#f1ece1;color:var(--muted)}
+.parse-steps span.on{background:var(--accent);color:#fff}
+.parse-steps span.done{background:#dff3e5;color:#0d5a26}
+.center{text-align:center}
+.result-stars{font-size:54px;letter-spacing:6px;margin:10px 0}
+.tbl{width:100%;border-collapse:collapse;margin:10px 0;font-size:16px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+.tbl th{background:#f6f1e6}
+.kafe{display:flex;gap:6px;justify-content:center;margin:10px 0;flex-wrap:wrap}
+.kafe b{font-size:28px;display:inline-grid;place-items:center;width:44px;height:50px;border-radius:10px;background:#fff;border:2px solid var(--line)}
+.kafe b.hl{background:#fff3c4;border-color:#e0b72c;color:#8a5a00}
+.kafe i{font-style:normal;font-size:28px;display:inline-grid;place-items:center;width:20px;color:var(--muted)}
+button:focus-visible{outline:3px solid #f59e0b;outline-offset:3px}
+.word.int .tile:focus-visible{outline:3px solid #f59e0b;outline-offset:2px;border-color:#f59e0b}
+.kb{margin-top:14px;font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 14px}
+kbd{font-family:inherit;font-weight:800;font-size:12px;background:#fff;border:1px solid #cfc5b0;border-bottom-width:3px;border-radius:6px;padding:1px 6px;color:var(--ink)}
+.opt .n,.bk .n{display:inline-block;min-width:20px;font-size:13px;color:var(--muted);margin-right:6px;font-weight:800}
+.picks{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0 6px}
+.ptile{border:2px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;font-weight:800;font-size:21px;box-shadow:0 2px 0 var(--line);color:var(--ink)}
+.ptile.letter{min-width:44px;font-size:32px;padding:6px 8px}
+.ptile:hover{border-color:#bdb3a0}
+.ptile.sel{background:#fff3c4;border-color:#e0b72c;box-shadow:0 2px 0 #e0b72c}
+.ptile.ok{background:#e8f7ec;border-color:var(--ok);color:#0d5a26;box-shadow:0 2px 0 #9fd3ad}
+.ptile:disabled{cursor:default}
+.ptile:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+.secnav{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:center;align-items:center;margin-top:22px;font-size:15px}
+.secnav a{color:var(--accent);font-weight:800;text-decoration:none;border-bottom:2px solid #9fdcc8}
+.secnav a.cur{color:var(--ink);border-bottom-color:transparent;pointer-events:none}
+.foot{margin-top:28px;font-size:14px;color:var(--muted);text-align:center}
+@media (max-width:560px){
+  h1{font-size:25px}
+  .word{font-size:25px}
+  .tile{min-width:26px;height:42px}
+  .big{font-size:26px}
+}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script>
+/* ========= ДАНІ ========= */
+// Запис слова: частини через пробіл. p — префікс, r — корінь, s — суфікс, e — закінчення, x — не розбираємо. ∅ — нульове закінчення.
+const CONFIG = {
+ links:[{"t": "1. Мова і мовлення", "href": "%D0%9C%D0%BE%D0%B2%D0%B0%20%D1%96%20%D0%BC%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%BD%D1%8F%20%E2%80%94%20%D1%96%D0%BD%D1%82%D0%B5%D1%80%D0%B0%D0%BA%D1%82%D0%B8%D0%B2%D0%BD%D0%B5%20%D0%BD%D0%B0%D0%B2%D1%87%D0%B0%D0%BD%D0%BD%D1%8F%20%283%20%D0%BA%D0%BB%D0%B0%D1%81%29.html", "cur": false}, {"t": "2. Звуки і букви", "href": "%D0%97%D0%B2%D1%83%D0%BA%D0%B8%20%D1%96%20%D0%B1%D1%83%D0%BA%D0%B2%D0%B8%20%E2%80%94%20%D1%96%D0%BD%D1%82%D0%B5%D1%80%D0%B0%D0%BA%D1%82%D0%B8%D0%B2%D0%BD%D0%B5%20%D0%BD%D0%B0%D0%B2%D1%87%D0%B0%D0%BD%D0%BD%D1%8F%20%283%20%D0%BA%D0%BB%D0%B0%D1%81%29.html", "cur": false}, {"t": "3. Лексичне значення", "href": "%D0%9B%D0%B5%D0%BA%D1%81%D0%B8%D1%87%D0%BD%D0%B5%20%D0%B7%D0%BD%D0%B0%D1%87%D0%B5%D0%BD%D0%BD%D1%8F%20%D1%81%D0%BB%D0%BE%D0%B2%D0%B0%20%E2%80%94%20%D1%96%D0%BD%D1%82%D0%B5%D1%80%D0%B0%D0%BA%D1%82%D0%B8%D0%B2%D0%BD%D0%B5%20%D0%BD%D0%B0%D0%B2%D1%87%D0%B0%D0%BD%D0%BD%D1%8F%20%283%20%D0%BA%D0%BB%D0%B0%D1%81%29.html", "cur": false}, {"t": "4. Будова слова", "href": "%D0%91%D1%83%D0%B4%D0%BE%D0%B2%D0%B0%20%D1%81%D0%BB%D0%BE%D0%B2%D0%B0%20%E2%80%94%20%D1%96%D0%BD%D1%82%D0%B5%D1%80%D0%B0%D0%BA%D1%82%D0%B8%D0%B2%D0%BD%D0%B5%20%D0%BD%D0%B0%D0%B2%D1%87%D0%B0%D0%BD%D0%BD%D1%8F%20%283%20%D0%BA%D0%BB%D0%B0%D1%81%29.html", "cur": false}, {"t": "5. Частини мови. Іменник", "href": "%D0%86%D0%BC%D0%B5%D0%BD%D0%BD%D0%B8%D0%BA%20%E2%80%94%20%D1%96%D0%BD%D1%82%D0%B5%D1%80%D0%B0%D0%BA%D1%82%D0%B8%D0%B2%D0%BD%D0%B5%20%D0%BD%D0%B0%D0%B2%D1%87%D0%B0%D0%BD%D0%BD%D1%8F%20%283%20%D0%BA%D0%BB%D0%B0%D1%81%29.html", "cur": false}, {"t": "6. Прикметник", "href": "%D0%9F%D1%80%D0%B8%D0%BA%D0%BC%D0%B5%D1%82%D0%BD%D0%B8%D0%BA%20%E2%80%94%20%D1%96%D0%BD%D1%82%D0%B5%D1%80%D0%B0%D0%BA%D1%82%D0%B8%D0%B2%D0%BD%D0%B5%20%D0%BD%D0%B0%D0%B2%D1%87%D0%B0%D0%BD%D0%BD%D1%8F%20%283%20%D0%BA%D0%BB%D0%B0%D1%81%29.html", "cur": false}, {"t": "7. Числівник і займенник", "href": "%D0%A7%D0%B8%D1%81%D0%BB%D1%96%D0%B2%D0%BD%D0%B8%D0%BA%20%D1%96%20%D0%B7%D0%B0%D0%B9%D0%BC%D0%B5%D0%BD%D0%BD%D0%B8%D0%BA%20%E2%80%94%20%D1%96%D0%BD%D1%82%D0%B5%D1%80%D0%B0%D0%BA%D1%82%D0%B8%D0%B2%D0%BD%D0%B5%20%D0%BD%D0%B0%D0%B2%D1%87%D0%B0%D0%BD%D0%BD%D1%8F%20%283%20%D0%BA%D0%BB%D0%B0%D1%81%29.html", "cur": false}, {"t": "8. Дієслово", "href": "%D0%94%D1%96%D1%94%D1%81%D0%BB%D0%BE%D0%B2%D0%BE%20%E2%80%94%20%D1%96%D0%BD%D1%82%D0%B5%D1%80%D0%B0%D0%BA%D1%82%D0%B8%D0%B2%D0%BD%D0%B5%20%D0%BD%D0%B0%D0%B2%D1%87%D0%B0%D0%BD%D0%BD%D1%8F%20%283%20%D0%BA%D0%BB%D0%B0%D1%81%29.html", "cur": false}, {"t": "9. Службові слова. Вигук", "href": "%D0%A1%D0%BB%D1%83%D0%B6%D0%B1%D0%BE%D0%B2%D1%96%20%D1%87%D0%B0%D1%81%D1%82%D0%B8%D0%BD%D0%B8%20%D0%BC%D0%BE%D0%B2%D0%B8%20%D1%96%20%D0%B2%D0%B8%D0%B3%D1%83%D0%BA%20%E2%80%94%20%D1%96%D0%BD%D1%82%D0%B5%D1%80%D0%B0%D0%BA%D1%82%D0%B8%D0%B2%D0%BD%D0%B5%20%D0%BD%D0%B0%D0%B2%D1%87%D0%B0%D0%BD%D0%BD%D1%8F%20%283%20%D0%BA%D0%BB%D0%B0%D1%81%29.html", "cur": true}],
+ key:'sluzhbovi-vyhuk-v1', sub:'Українська мова · 3 клас · Розділ 5 (частина 2)', title:'Службові частини мови. Вигук', footSec:'розділ 5', part:'ч. 2',
+ heroTitle:'Слова-помічники і слова-почуття',
+ hero:`<p>Деякі слова нічого не називають, але без них речення розсипається: <b>у, на, біля</b> (прийменники), <b>і, а, але</b> (сполучники), <b>не</b> (частка). Це <b>службові частини мови</b>. А ще є <b>вигуки</b> — ой! ура! агов! — ними ми висловлюємо почуття. Тут ти навчишся їх розрізняти й правильно писати.</p>
+ <div class="legend">
+  <div class="lg">🔗 Прийменник</div>
+  <div class="lg">➕ Сполучник</div>
+  <div class="lg">😮 Вигук</div>
+  <div class="lg">🎭 П’єса</div>
+ </div>`
+};
+const LESSONS = [
+{
+ id:'sluzh', title:'Службові частини мови', icon:'🧰',
+ theory:`
+ <div class="rule"><b>Службові частини мови</b> — слова-помічники. Вони нічого не називають і не відповідають на питання, а допомагають зв’язувати слова:<br><b>прийменники</b>: у, в, на, біля, крізь, через, за, під;<br><b>сполучники</b>: і, й, та, а, але, тому що;<br><b>частки</b>: не, ні.</div>
+ <div class="ex">плаває акваріумі → плаває <b>в</b> акваріумі · кіт рибка → кіт <b>і</b> рибка</div>`,
+ tasks:[
+  {type:'choice', q:'Яке слово — службова частина мови?', opts:['біля','берег','білий'], a:0, why:'Біля — прийменник, слово-помічник.'},
+  {type:'choice', q:'Яке слово — службова частина мови?', opts:['кіт','але','котячий'], a:1, why:'Але — сполучник.'},
+  {type:'sort', q:'Самостійна чи службова частина мови?', buckets:['Самостійна','Службова'], items:[['рибка',0],['у',1],['плаває',0],['і',1],['зелена',0],['крізь',1]]},
+  {type:'sort', q:'Прийменник, сполучник чи частка?', buckets:['Прийменник','Сполучник','Частка'], items:[['на',0],['але',1],['не',2],['через',0],['та',1],['ні',2]]},
+  {type:'choice', q:'Встав слово-помічник:', big:'Рибка … воді.', opts:['у','і','але'], a:0, why:'Рибка у воді.'},
+  {type:'choice', q:'Встав слово-помічник:', big:'Кіт … рибка.', opts:['над','крізь','і'], a:2, why:'Кіт і рибка.'},
+  {type:'choice', q:'Встав слово-помічник:', big:'Котик сидить … акваріумом.', opts:['за','біля','і'], a:0, why:'За акваріумом (біля акваріума).'},
+  {type:'choice', q:'Встав слово-помічник:', big:'Рибка плаває … водоростей.', opts:['у','між','та'], a:1, why:'Між водоростей (між водоростями).'}
+ ]
+},
+{
+ id:'pryim', title:'Прийменник', icon:'🔗',
+ theory:`
+ <div class="rule"><b>Прийменники</b> (в, у, на, крізь, через, перед, за, під, по, біля) «зв’язують» слова між собою. Прийменник пишеться <b>окремо</b> від слова.</div>
+ <div class="rule warn">Прийменники <b>не відповідають на питання</b> і не є членами речення. Питання ставимо разом із прийменником: живе (<i>де?</i>) <b>у норі</b>.</div>
+ <p><b>У чи в?</b> Після голосного — <b>в</b>: <i>білка в дуплі</i>; після приголосного — <b>у</b>: <i>ведмідь у барлозі</i>; перед в, ф — завжди <b>у</b>: <i>бджоли у вулику</i>.</p>`,
+ tasks:[
+  {type:'choice', q:'Хто де живе?', big:'Ведмідь … барлозі.', opts:['у','в'], a:0, why:'Після приголосного — у: ведмідь у барлозі.'},
+  {type:'choice', q:'Хто де живе?', big:'Білка … дуплі.', opts:['у','в'], a:1, why:'Після голосного — в: білка в дуплі.'},
+  {type:'choice', q:'Хто де живе?', big:'Бджоли … вулику.', opts:['у','в'], a:0, why:'Перед в — у: у вулику.'},
+  {type:'choice', q:'Хто де живе?', big:'Собака … будці.', opts:['у','в'], a:1, why:'Після голосного — в.'},
+  {type:'choice', q:'Добери прийменник:', big:'пройшов … стіну', opts:['крізь','по','під'], a:0, why:'Пройшов крізь стіну.'},
+  {type:'choice', q:'Добери прийменник:', big:'літає … хмарою', opts:['під','крізь','по'], a:0, why:'Літає під хмарою.'},
+  {type:'choice', q:'Добери прийменник:', big:'бігає … полю', opts:['по','крізь','під'], a:0, why:'Бігає по полю.'},
+  {type:'pick', q:'Познач прийменники.', text:'Лисиця *у* норі, а бобер *у* хатці *біля* річки.', why:'У, у, біля — прийменники.'},
+  {type:'choice', q:'Що не так? Вибери правильне речення.', big:'У гнізді пищать солов’ята, гороб’ята і жабенята.', opts:['У гнізді пищать солов’ята і гороб’ята.','У гнізді пищать жабенята.','У гнізді квакають солов’ята.'], a:0, why:'Жабенята в гнізді не живуть.'}
+ ]
+},
+{
+ id:'pref', title:'Префікс чи прийменник?', icon:'🔍',
+ theory:`
+ <div class="rule"><b>Префікс</b> — частина слова, пишеться <b>разом</b>: <b>на</b>крити, <b>до</b>малювала.<br><b>Прийменник</b> — окреме слово, пишеться <b>окремо</b>: <b>на</b> стіл, <b>до</b> слова.</div>
+ <div class="rule warn">Перевірка: спробуй вставити слово між ними. «На великий стіл» — можна, отже, прийменник, окремо. «На?крити» — не можна, отже, префікс, разом.</div>`,
+ tasks:[
+  {type:'choice', q:'Як написати?', big:'(на)стіл', opts:['на стіл','настіл'], a:0, why:'Можна вставити слово: на великий стіл — окремо.'},
+  {type:'choice', q:'Як написати?', big:'(на)крити', opts:['на крити','накрити'], a:1, why:'Слово не вставиш — префікс, разом.'},
+  {type:'choice', q:'Як написати?', big:'Богдан (на)малював клоуна.', opts:['намалював','на малював'], a:0, why:'Префікс — разом.'},
+  {type:'choice', q:'Як написати?', big:'клоуна (на)афіші', opts:['на афіші','наафіші'], a:0, why:'Прийменник — окремо: на (новій) афіші.'},
+  {type:'choice', q:'Як написати?', big:'Діти (про)співали пісню (про)весну.', opts:['проспівали … про весну','про співали … про весну','проспівали … провесну'], a:0, why:'Проспівали — префікс; про весну — прийменник.'},
+  {type:'choice', q:'Як написати?', big:'Соломія (до)малювала рисунок (до)слова.', opts:['домалювала … до слова','до малювала … до слова','домалювала … дослова'], a:0, why:'Домалювала — префікс; до слова — прийменник.'},
+  {type:'sort', q:'Префікс чи прийменник?', buckets:['Префікс (разом)','Прийменник (окремо)'], items:[['наїде',0],['на цвях',1],['залетить',0],['за обрій',1],['допливе',0],['до берега',1]]},
+  {type:'choice', q:'Встав слово між прийменником та іменником:', big:'покотиться по … стежці', opts:['вузькій','швидко','котиться'], a:0, why:'По вузькій стежці.'}
+ ]
+},
+{
+ id:'spol', title:'Сполучник', icon:'➕',
+ theory:`
+ <div class="rule"><b>Сполучники</b> (і, й, та, а, але, тому що) <b>з’єднують</b> слова або частини речення.</div>
+ <p><b>і, й, та</b> — з’єднують схоже: <i>Київ і Львів, капелюх та бриль</i>.<br><b>а, але</b> — протиставляють: <i>Дорога широка, а стежка вузька.</i><br><b>тому що</b> — вказує на причину: <i>Машини зупинилися, тому що горить червоне світло.</i></p>`,
+ tasks:[
+  {type:'choice', q:'Утвори пару:', big:'кермо і …', opts:['колесо','корова','м’ята'], a:0, why:'Кермо і колесо — частини машини.'},
+  {type:'choice', q:'Утвори пару:', big:'Київ та …', opts:['Львів','бриль','вересень'], a:0, why:'Київ та Львів — міста.'},
+  {type:'choice', q:'Утвори пару:', big:'шкарпетки й …', opts:['сорочка','курка','березень'], a:0, why:'Шкарпетки й сорочка — одяг.'},
+  {type:'choice', q:'Доповни антонімом:', big:'Дорога широка, а стежка — …', opts:['вузька','довга','рівна'], a:0, why:'Широка — вузька.'},
+  {type:'choice', q:'Доповни антонімом:', big:'Гора висока, а пагорб — …', opts:['низький','зелений','крутий'], a:0, why:'Висока — низький.'},
+  {type:'choice', q:'А чи але?', big:'Яблуко зелене, … смачне.', opts:['а','але'], a:1, why:'Зелене, але (все одно) смачне — несподіване протиставлення.'},
+  {type:'choice', q:'Що причина, а що наслідок? Вибери правильне речення.', opts:['Машини зупинилися, тому що на світлофорі червоне світло.','На світлофорі червоне світло, тому що машини зупинилися.'], a:0, why:'Причина — червоне світло.'},
+  {type:'choice', q:'Що причина, а що наслідок? Вибери правильне речення.', opts:['Чашка впала, тому що на ній з’явилася тріщина.','На чашці з’явилася тріщина, тому що вона впала.'], a:1, why:'Спочатку впала — потім тріщина.'},
+  {type:'pick', q:'Познач сполучники.', text:'Малий живе у квартирі, *а* Карлсон — на даху. Боссе *і* Бетан — його брат *та* сестра.', why:'А, і, та — сполучники.'}
+ ]
+},
+{
+ id:'vyhuk', title:'Вигук', icon:'😮',
+ theory:`
+ <div class="rule"><b>Вигук</b> — особлива незмінна частина мови. Вигуки висловлюють почуття, волю, звуки, вітання, але <b>нічого не називають</b>.</div>
+ <table class="tbl"><tr><th>Почуття</th><td>ох, ах, о, ура, овва, ой лишенько</td></tr><tr><th>Волевиявлення</th><td>гей, агов, цить, гайда, киць-киць</td></tr><tr><th>Етикетні</th><td>дякую, привіт, до побачення, добрий день</td></tr><tr><th>Звуконаслідувальні</th><td>ку-ку, кукуріку, дзень, бр-р-р, няв</td></tr></table>
+ <div class="rule warn">На письмі вигуки виділяють <b>комою</b> або <b>знаком оклику</b>: <i>Ой! Мене вкусила бджола. Привіт, Сергійку!</i></div>`,
+ tasks:[
+  {type:'choice', q:'Яке слово — вигук?', opts:['радість','ура','радіє'], a:1, why:'Ура — вигук.'},
+  {type:'choice', q:'Яке слово — вигук?', opts:['агов','гук','гукати'], a:0, why:'Агов — вигук-заклик.'},
+  {type:'choice', q:'Яке почуття?', big:'Фу!', opts:['огида','здивування','радість'], a:0, why:'Фу — огида.'},
+  {type:'choice', q:'Яке почуття?', big:'Хм…', opts:['сумнів','страх','захват'], a:0, why:'Хм — сумнів.'},
+  {type:'choice', q:'Яке почуття?', big:'Тю!', opts:['здивування','гнів','сум'], a:0, why:'Тю — здивування.'},
+  {type:'choice', q:'Яке почуття?', big:'Пхе!', opts:['зневага','радість','страх'], a:0, why:'Пхе — зневага.'},
+  {type:'sort', q:'Який це вигук?', buckets:['Почуття','Волевиявлення','Звуконаслідування'], items:[['ох',0],['агов',1],['кукуріку',2],['ура',0],['цить',1],['дзень',2]]},
+  {type:'choice', q:'Як правильно записати?', opts:['Ой! Мене вкусила бджола.','Ой мене вкусила бджола.','Ой. мене вкусила бджола'], a:0, why:'Вигук виділяємо знаком оклику.'},
+  {type:'choice', q:'Як правильно записати?', opts:['Привіт Сергійку!','Привіт, Сергійку!','Привіт. Сергійку!'], a:1, why:'Вигук відокремлюємо комою.'},
+  {type:'choice', q:'Як правильно записати?', opts:['Дай, будь ласка, олівець.','Дай будь ласка олівець.','Дай будь ласка, олівець.'], a:0, why:'«Будь ласка» виділяємо комами з обох боків.'}
+ ]
+},
+{
+ id:'pyesa', title:'П’єса', icon:'🎭',
+ theory:`
+ <div class="rule"><b>П’єса</b> — твір для розігрування на сцені. Вона складається з <b>діалогів</b> між <b>дійовими особами</b>.<br><b>Репліка</b> — те, що говорить одна особа.<br><b>Ремарка</b> — примітка автора: хто, де, як говорить чи що робить (<i>огидно сміється, потираючи руки</i>).</div>
+ <p>Ти прочитав уривок п’єси Лесі Мовчун <b>«Горіхові принцеси»</b>.</p>`,
+ tasks:[
+  {type:'choice', q:'Що таке п’єса?', opts:['твір для розігрування на сцені','вірш про природу','лист до друга'], a:0, why:'П’єсу ставлять на сцені.'},
+  {type:'choice', q:'Як називають слова однієї дійової особи?', opts:['ремарка','репліка','заголовок'], a:1, why:'Репліка — висловлювання однієї особи.'},
+  {type:'choice', q:'Що таке ремарка?', opts:['примітка автора про дійових осіб, місце, дію','пісня героя','назва п’єси'], a:0, why:'Ремарка — авторська примітка.'},
+  {type:'choice', q:'Що це?', big:'(огидно сміється, потираючи руки)', opts:['ремарка','репліка'], a:0, why:'Так автор описує дію — це ремарка.'},
+  {type:'choice', q:'Що це?', big:'Джоан: «Бог вам у поміч, люб’язна тітусю!»', opts:['ремарка','репліка'], a:1, why:'Слова героїні — репліка.'},
+  {type:'choice', q:'Що допомогло зняти чари з Джоан?', opts:['чарівне яблуко','срібний лорнет','горішки'], a:1, why:'Чари знімає срібний лорнет; горішки допомогли його здобути.'},
+  {type:'choice', q:'Як дівчата відібрали в Фей чарівні речі?', opts:['розсипали горішки, і Феї кинулися їх збирати','попросили чемно','заснули в печері'], a:0, why:'Феї випустили яблуко й лорнет, збираючи горішки.'}
+ ]
+},
+{
+ id:'chytaemo9', title:'Читаємо: Карлсон, «Вистава», Ніколас', icon:'📖',
+ theory:`
+ <p><b>«Малий і Карлсон, що живе на даху»</b> — повість Астрід Ліндгрен. <b>«Вистава»</b> — оповідання Ґжеґожа Касдепке про те, як діти обирали тему вистави. <b>«Подарунки Ніколаса»</b> — про хлопчика, який шукав подарунок для подруги.</p>`,
+ tasks:[
+  {type:'choice', q:'Скільки років Малому?', opts:['сім','дев’ять','п’ятнадцять'], a:0, why:'«Сім», — відповів Малий.'},
+  {type:'choice', q:'Що незвичайного в Карлсоні?', opts:['він уміє літати сам собою','він дуже високий','він живе в лісі'], a:0, why:'Карлсон літає з мотором на спині.'},
+  {type:'choice', q:'Що сталося з паровою машиною?', opts:['її подарували','вона вибухнула','її сховали'], a:1, why:'Почувся страшний луск — машина вибухнула.'},
+  {type:'choice', q:'Чому охоронцю дядькові Юрі було соромно?', opts:['діти хотіли не дати голосувати іншим через вагу, вік, стать чи приїзд','діти шуміли','діти не прийшли на гурток'], a:0, why:'Про всіх треба турбуватися однаково — це і є права дитини.'},
+  {type:'choice', q:'Яку тему вистави запропонував тато оповідача?', opts:['права дитини','давні часи','дракони'], a:0, why:'Тато придумав виставу про права дитини.'},
+  {type:'choice', q:'Чому Ніколас не купив подарунок?', opts:['не вистачило грошей','забув','магазин зачинився'], a:0, why:'Грошей бракувало — він почав робити подарунок сам.'},
+  {type:'choice', q:'Які вигуки трапляються в «Подарунках Ніколаса»?', opts:['Ой! Йой! Бух!','Ура! Привіт!','Агов! Цить!'], a:0, why:'Бух! Бух! Ой! Йой! — коли Ніколас майстрував.'}
+ ]
+},
+{
+ id:'pidsumok9', title:'Що я знаю / умію', icon:'🏁', final:true,
+ theory:`<p>Перевір себе: прийменник, префікс чи прийменник, сполучник, вигук, п’єса.</p>`,
+ tasks:[
+  {type:'sort', q:'Прийменник, сполучник чи вигук?', buckets:['Прийменник','Сполучник','Вигук'], items:[['крізь',0],['але',1],['ой',2],['біля',0],['тому що',1],['агов',2]]},
+  {type:'choice', q:'Як написати?', big:'(до)берега', opts:['до берега','доберега'], a:0, why:'Прийменник — окремо.'},
+  {type:'choice', q:'Хто де живе?', big:'Курка … курнику.', opts:['у','в'], a:1, why:'Після голосного — в.'},
+  {type:'choice', q:'Доповни антонімом:', big:'Миска глибока, а тарілка — …', opts:['мілка','кругла','біла'], a:0, why:'Глибока — мілка.'},
+  {type:'choice', q:'Яке почуття?', big:'Гай-гай!', opts:['заклопотаність','радість','огида'], a:0, why:'Гай-гай — заклопотаність, жаль.'},
+  {type:'pick', q:'Познач вигуки.', text:'*Ах!* Як весело! *Гей,* друзі, ходіть до нас!', why:'Ах, гей — вигуки.'},
+  {type:'choice', q:'Що таке репліка?', opts:['слова однієї дійової особи','примітка автора','назва сцени'], a:0, why:'Репліка — висловлювання однієї особи.'}
+ ]
+}
+];
+
+/* ===== Для повторення помилок ===== */
+const GROUPS = [
+ ['sluzh_chy', /^Яке слово — службова/],
+ ['pomichnyk', /^Встав слово-помічник/],
+ ['u_v', /^Хто де живе/],
+ ['dob_pryim', /^Добери прийменник/],
+ ['yak_napysaty', /^Як написати\?/],
+ ['para', /^Утвори пару/],
+ ['antonim', /^Доповни антонімом/],
+ ['pryczyna', /^Що причина/],
+ ['vyhuk_chy', /^Яке слово — вигук/],
+ ['pochuttia', /^Яке почуття/],
+ ['zapysaty', /^Як правильно записати/],
+ ['shcho_tse', /^Що це\?/]
+];
+const EXTRA = [
+ {type:'choice', q:'Яке слово — службова частина мови?', opts:['через','черепаха','червоний'], a:0, why:'Через — прийменник.'},
+ {type:'choice', q:'Яке слово — службова частина мови?', opts:['та','тато','тихий'], a:0, why:'Та — сполучник.'},
+ {type:'choice', q:'Встав слово-помічник:', big:'Кіт спостерігає … рибкою.', opts:['за','але','і'], a:0, why:'Спостерігає за рибкою.'},
+ {type:'choice', q:'Встав слово-помічник:', big:'Зайчик … білочка граються.', opts:['під','і','крізь'], a:1, why:'Зайчик і білочка.'},
+ {type:'choice', q:'Хто де живе?', big:'Бобер … хатці.', opts:['у','в'], a:0, why:'Після приголосного — у.'},
+ {type:'choice', q:'Хто де живе?', big:'Мурахи … мурашнику.', opts:['у','в'], a:1, why:'Після голосного — в.'},
+ {type:'choice', q:'Хто де живе?', big:'Терміт … термітнику.', opts:['у','в'], a:0, why:'Після приголосного — у.'},
+ {type:'choice', q:'Добери прийменник:', big:'побачив … скло', opts:['крізь','по','під'], a:0, why:'Побачив крізь скло.'},
+ {type:'choice', q:'Добери прийменник:', big:'стрибає … траві', opts:['по','крізь','через'], a:0, why:'Стрибає по траві.'},
+ {type:'choice', q:'Як написати?', big:'(за)летить', opts:['залетить','за летить'], a:0, why:'Префікс — разом.'},
+ {type:'choice', q:'Як написати?', big:'(за)паркан', opts:['за паркан','запаркан'], a:0, why:'Прийменник — окремо: за високий паркан.'},
+ {type:'choice', q:'Як написати?', big:'(по)котиться (по)дорозі', opts:['покотиться по дорозі','по котиться по дорозі','покотиться подорозі'], a:0, why:'Префікс разом, прийменник окремо.'},
+ {type:'choice', q:'Утвори пару:', big:'корова й …', opts:['курка','кермо','капелюх'], a:0, why:'Свійські тварини.'},
+ {type:'choice', q:'Утвори пару:', big:'вересень і …', opts:['березень','бриль','собака'], a:0, why:'Назви місяців.'},
+ {type:'choice', q:'Доповни антонімом:', big:'Чай гарячий, а морозиво — …', opts:['холодне','солодке','біле'], a:0, why:'Гарячий — холодне.'},
+ {type:'choice', q:'Що причина, а що наслідок? Вибери правильне речення.', opts:['Кропива пече, тому що я її боюся.','Я боюся кропиви, тому що вона пече.'], a:1, why:'Причина — кропива пече.'},
+ {type:'choice', q:'Яке слово — вигук?', opts:['ой','ойкати','сміх'], a:0, why:'Ой — вигук.'},
+ {type:'choice', q:'Яке почуття?', big:'Ура!', opts:['радість','сум','сумнів'], a:0, why:'Ура — радість.'},
+ {type:'choice', q:'Яке почуття?', big:'Ой леле!', opts:['страх, тривога','радість','зневага'], a:0, why:'Ой леле — страх, тривога.'},
+ {type:'choice', q:'Як правильно записати?', opts:['Ах! Як гарно!','Ах як гарно','Ах, як гарно.'], a:0, why:'Вигук з окликом.'},
+ {type:'choice', q:'Що це?', big:'(тихо)', opts:['ремарка','репліка'], a:0, why:'Ремарка — як говорить герой.'},
+ {type:'choice', q:'Що це?', big:'Ніколь: «Біля печери ліщина росте».', opts:['ремарка','репліка'], a:1, why:'Слова героїні — репліка.'}
+];
+
+
+const NAMES = {p:'префікс', r:'корінь', s:'суфікс', e:'закінчення', stem:'основу'};
+
+/* ========= ЗБЕРЕЖЕННЯ ========= */
+let progress = {};
+try { progress = JSON.parse(localStorage.getItem(CONFIG.key)||'{}') || {}; } catch(e){ progress = {}; }
+function saveProgress(){ try{ localStorage.setItem(CONFIG.key, JSON.stringify(progress)); }catch(e){} }
+
+/* ========= ДВІЙНИКИ, ПОВТОРЕННЯ ПОМИЛОК, СКАРБНИЧКА ========= */
+/* Двійник — схожа вправа того самого типу. Береться з «родини» (famKey): усі вправи розділу з тим самим питанням
+   і типом + додаткові вправи EXTRA (лише для повторення, в уроках не показуються). Для mark/parse — ще й слова з пулу WORDS. */
+const EXTRA_T = (typeof EXTRA!=='undefined') ? EXTRA : [];
+const POOL = (typeof WORDS!=='undefined') ? WORDS : [];
+const RND=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pickR=a=>a[Math.floor(Math.random()*a.length)];
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function famKey(t){
+  if(t.g) return 'g|'+t.g;   /* явна родина, коли питання різні, а вміння те саме */
+  if(typeof GROUPS!=='undefined'){ const txt=t.q+' '+(t.opts||[]).join('/'); for(const [g,re] of GROUPS) if(re.test(txt)) return 'g|'+g; }   /* родини за шаблоном тексту */
+  if(t.type==='choice'){ const b=t.big||''; return 'c|'+t.q+'|'+(b.includes('(')?'(':b.includes('+')?'+':'')+'|'+t.opts.length; }
+  if(t.type==='sort') return 's|'+t.buckets.join('/');
+  if(t.type==='pick') return 'k|'+t.q+'|'+(t.word?'w':'t');
+  if(t.type==='mark') return 'm|'+t.part;
+  return 'p';
+}
+const FAM={};
+function addFam(t){ const k=famKey(t); (FAM[k]=FAM[k]||[]).push(t); }
+LESSONS.forEach(l=>l.tasks.forEach(addFam)); EXTRA_T.forEach(addFam);
+const sameTask=(a,b)=>a===b||JSON.stringify(a)===JSON.stringify(b);
+const specHas=(w,k)=>parseSpec(w).some(p=>p.k===k&&p.v!=='');
+function wordTwin(t){
+  const k=t.type==='mark'?t.part:null;
+  let cand=POOL.filter(x=>x[0]!==t.w);
+  if(!cand.length) return null;
+  if(k==='p'||k==='s'){ const want=!t.none?true:Math.random()<0.7; const f=cand.filter(x=>specHas(x[0],k)===want); if(f.length) cand=f; }
+  const [w,rel]=pickR(cand);
+  if(t.type==='parse') return {type:'parse', w, rel};
+  const none=(k==='p'||k==='s') ? (!!t.none || !specHas(w,k)) : !!t.none;
+  return {type:'mark', part:k, w, rel, none, q:'Познач '+NAMES[k]+(none&&(k==='p'||k==='s')?' (якщо він є)':'')};
+}
+function twinOf(t){
+  if((t.type==='mark'||t.type==='parse') && POOL.length && Math.random()<0.75){ const w=wordTwin(t); if(w) return w; }
+  const fam=(FAM[famKey(t)]||[]).filter(x=>!sameTask(x,t));
+  return fam.length ? pickR(fam) : t;
+}
+
+/* Черга помилок: вправа з помилкою повертається двійником; знімається після 2 правильних з першої спроби поспіль. */
+const EQK=CONFIG.key+'-errq';
+let ERRQ=[]; try{ ERRQ=JSON.parse(localStorage.getItem(EQK)||'[]')||[]; }catch(e){ ERRQ=[]; }
+const srcTask=s=>{ const l=LESSONS.find(x=>x.id===s.l); return l && l.tasks[s.ti]; };
+ERRQ=ERRQ.filter(srcTask);
+const saveQ=()=>{ try{ localStorage.setItem(EQK, JSON.stringify(ERRQ)); }catch(e){} };
+function qAdd(lid,ti){ const e=ERRQ.find(x=>x.l===lid&&x.ti===ti); if(e) e.need=2; else ERRQ.push({l:lid, ti, need:2, t:Date.now()}); saveQ(); }
+function qHit(lid,ti,ok){ const e=ERRQ.find(x=>x.l===lid&&x.ti===ti); if(!e) return false;
+  if(ok){ e.need--; if(e.need<=0){ ERRQ=ERRQ.filter(x=>x!==e); emit('fix',{lesson:lid, task:ti}); saveQ(); return true; } } else e.need=2;
+  saveQ(); return false; }
+
+/* Скарбничка: сторінка лише ЗАПИСУЄ ПОДІЇ в чергу 'skarb-outbox' (спільна для всіх предметів).
+   Монети рахує гаманець за своєю таблицею ставок. 'skarb-paid' пам’ятає, за що вже записано, —
+   «Почати спочатку» його не стирає, тож повторне проходження уроку подій не дає. */
+const OBK='skarb-outbox', PDK='skarb-paid', RETAIN_DAYS=14;
+function emit(type, extra){
+  let ob=[]; try{ ob=JSON.parse(localStorage.getItem(OBK)||'[]')||[]; }catch(e){ ob=[]; }
+  ob.push(Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,8), t:Date.now(), subj:'ukr', sec:CONFIG.key, type}, extra||{}));
+  if(ob.length>3000) ob=ob.slice(-3000);
+  try{ localStorage.setItem(OBK, JSON.stringify(ob)); }catch(e){}
+  skarbFlush();
+}
+/* Відправка черги на сервер скарбнички — лише якщо цей пристрій прив'язано (є 'skarb-token', ставить сторінка «Скарбничка» на тому ж сайті). */
+var SKARB={url:'https://dpqhimgevgugylzyetro.supabase.co', key:'sb_publishable_7EkJF6pQXSUJOMivVo2FjQ_mp8IMVjA'};
+var skarbBusy=false;
+async function skarbFlush(){
+  let tok=null; try{ tok=localStorage.getItem('skarb-token'); }catch(e){}
+  if(!tok || skarbBusy || navigator.onLine===false || typeof fetch!=='function') return;
+  let ob=[]; try{ ob=JSON.parse(localStorage.getItem(OBK)||'[]')||[]; }catch(e){}
+  if(!ob.length) return; skarbBusy=true; const batch=ob.slice(0,200);
+  try{
+    const r=await fetch(SKARB.url+'/rest/v1/rpc/submit_events',{method:'POST',headers:{apikey:SKARB.key,'Content-Type':'application/json'},body:JSON.stringify({p_token:tok,p_events:batch})});
+    if(r.ok){ const sent=new Set(batch.map(e=>e.id)); let cur=[]; try{ cur=JSON.parse(localStorage.getItem(OBK)||'[]')||[]; }catch(e){}
+      localStorage.setItem(OBK, JSON.stringify(cur.filter(e=>!sent.has(e.id)))); skarbBusy=false; if(cur.length>batch.length) setTimeout(skarbFlush,300); return; }
+  }catch(e){}
+  skarbBusy=false;
+}
+window.addEventListener('online', skarbFlush); setInterval(skarbFlush, 60000); setTimeout(skarbFlush, 1500);
+let PAID={}; let paidRaw=null; try{ paidRaw=localStorage.getItem(PDK); PAID=JSON.parse(paidRaw||'{}')||{}; }catch(e){ PAID={}; }
+(function importOld(){ /* один раз на розділ: зірки, зароблені до скарбнички, фіксуються подією import (без монет за замовчуванням) */
+  const mark=CONFIG.key+'/_import'; if(PAID[mark]) return;
+  const had={}; LESSONS.forEach(l=>{ const s=progress[l.id]||0; if(s){ had[l.id]=s; PAID[CONFIG.key+'/'+l.id]={best:s, t3:s===3?Date.now():0}; } });
+  PAID[mark]=Date.now(); if(Object.keys(had).length) emit('import',{lessons:had});
+  try{ localStorage.setItem(PDK, JSON.stringify(PAID)); }catch(e){}
+})();
+function payLesson(lid, s){
+  const k=CONFIG.key+'/'+lid; const p=PAID[k]||{best:0, t3:0}; const ev=[];
+  if(s>p.best){ emit('improve',{lesson:lid, from:p.best, to:s}); ev.push('improve'); if(s===3){ emit('master',{lesson:lid}); ev.push('master'); p.t3=Date.now(); } p.best=s; }
+  else if(s===3 && p.best===3 && Date.now()-(p.t3||0)>=RETAIN_DAYS*864e5){ emit('retain',{lesson:lid}); ev.push('retain'); p.t3=Date.now(); }
+  PAID[k]=p; try{ localStorage.setItem(PDK, JSON.stringify(PAID)); }catch(e){}
+  return ev;
+}
+
+
+/* ========= УТИЛІТИ ========= */
+const $ = (s,el=document)=>el.querySelector(s);
+function h(tag, attrs={}, ...kids){
+  const el=document.createElement(tag);
+  for(const [k,v] of Object.entries(attrs||{})){
+    if(k==='class') el.className=v;
+    else if(k==='html') el.innerHTML=v;
+    else if(k.startsWith('on')) el.addEventListener(k.slice(2),v);
+    else if(v!==false && v!=null) el.setAttribute(k,v);
+  }
+  for(const k of kids.flat()){ if(k==null) continue; el.append(k.nodeType?k:document.createTextNode(k)); }
+  return el;
+}
+function parseSpec(s){ return s.trim().split(/\s+/).map(t=>{const i=t.indexOf(':'); const k=t.slice(0,i); const v=t.slice(i+1); return {k, v: v==='∅'?'':v};}); }
+function stars(n){ return '★'.repeat(n)+'☆'.repeat(3-n); }
+
+const SVGNS='http://www.w3.org/2000/svg';
+function signSVG(kind){
+  const svg=document.createElementNS(SVGNS,'svg');
+  svg.setAttribute('viewBox','0 0 100 20'); svg.setAttribute('preserveAspectRatio','none'); svg.setAttribute('class','sign');
+  const path=document.createElementNS(SVGNS,'path');
+  const d={r:'M3,19 Q50,-12 97,19', p:'M3,4 L97,4 L97,19', s:'M3,19 L50,3 L97,19'}[kind];
+  if(!d) return svg;
+  path.setAttribute('d',d); path.setAttribute('fill','none');
+  path.setAttribute('stroke',{r:'var(--r)',p:'var(--p)',s:'var(--s)'}[kind]);
+  path.setAttribute('stroke-width','3'); path.setAttribute('vector-effect','non-scaling-stroke');
+  path.setAttribute('stroke-linecap','round'); path.setAttribute('stroke-linejoin','round');
+  svg.append(path); return svg;
+}
+function stemSVG(){
+  const svg=document.createElementNS(SVGNS,'svg');
+  svg.setAttribute('viewBox','0 0 100 12'); svg.setAttribute('preserveAspectRatio','none'); svg.setAttribute('class','stemline');
+  const path=document.createElementNS(SVGNS,'path');
+  path.setAttribute('d','M2,1 L2,10 L98,10 L98,1'); path.setAttribute('fill','none');
+  path.setAttribute('stroke','var(--st)'); path.setAttribute('stroke-width','3'); path.setAttribute('vector-effect','non-scaling-stroke');
+  svg.append(path); return svg;
+}
+
+/* Малює слово. opts: rev (Set ключів), interactive, slot, small, onTap(idx), disabledKeys (Set) */
+function renderWord(parts, opts={}){
+  const rev = opts.rev || new Set();
+  const word = h('span',{class:'word'+(opts.interactive?' int':'')+(opts.small?' sm':'')});
+  const stemwrap = h('span',{class:'stemwrap'});
+  const tiles = [];
+  let idx=0;
+  const endPart = parts.find(p=>p.k==='e');
+  const mkTile=(ch,k,i)=>{
+    const t=h('button',{class:'tile'+(rev.has(k)?' c-'+k:''), type:'button', 'data-i':i, 'aria-label':ch});
+    t.textContent=ch;
+    if(!opts.interactive || (opts.disabledKeys && opts.disabledKeys.has(k))) t.disabled=true;
+    else t.addEventListener('click',()=>opts.onTap && opts.onTap(String(i),t));
+    tiles.push(t); return t;
+  };
+  parts.forEach(part=>{
+    if(part.k==='e') return;
+    const g=h('span',{class:'grp g-'+part.k});
+    g.append(rev.has(part.k)?signSVG(part.k):signSVG('none'));
+    const row=h('span',{class:'row'});
+    for(const ch of part.v){ row.append(mkTile(ch,part.k,idx)); idx++; }
+    g.append(row); stemwrap.append(g);
+  });
+  if(rev.has('stem')) stemwrap.append(stemSVG());
+  word.append(stemwrap);
+  const endwrap=h('span',{class:'endwrap'});
+  if(endPart){
+    const g=h('span',{class:'grp g-e'+(rev.has('e')?' rev-e':'')});
+    g.append(signSVG('none'));
+    const row=h('span',{class:'row'});
+    if(endPart.v===''){
+      if(opts.slot || rev.has('e')){
+        const t=h('button',{class:'tile slot', type:'button','aria-label':'нульове закінчення'}); t.textContent='';
+        if(!opts.interactive || (opts.disabledKeys && opts.disabledKeys.has('e'))) t.disabled=true;
+        else t.addEventListener('click',()=>opts.onTap && opts.onTap('slot',t));
+        t.dataset.i='slot'; tiles.push(t); row.append(t);
+      }
+    } else {
+      for(const ch of endPart.v){ row.append(mkTile(ch,'e',idx)); idx++; }
+    }
+    g.append(row); endwrap.append(g);
+  }
+  if(endPart && endPart.v!=='' && opts.slot){
+    const t=h('button',{class:'tile slot', type:'button','aria-label':'порожня клітинка'});
+    t.dataset.i='slot';
+    if(!opts.interactive) t.disabled=true; else t.addEventListener('click',()=>opts.onTap && opts.onTap('slot',t));
+    tiles.push(t); endwrap.append(h('span',{class:'grp'}, signSVG('none'), h('span',{class:'row'},t)));
+  }
+  word.append(endwrap);
+  return {el:word, tiles};
+}
+function answerFor(parts, key){
+  const ans=new Set(); let i=0;
+  for(const p of parts){
+    if(p.k==='e' && p.v===''){ if(key==='e') ans.add('slot'); continue; }
+    for(const ch of p.v){
+      if(key==='stem' ? p.k!=='e' : p.k===key) ans.add(String(i));
+      i++;
+    }
+  }
+  return ans;
+}
+function setEq(a,b){ if(a.size!==b.size) return false; for(const x of a) if(!b.has(x)) return false; return true; }
+function partText(parts,key){
+  if(key==='stem') return parts.filter(p=>p.k!=='e').map(p=>p.v).join('');
+  const v=parts.filter(p=>p.k===key).map(p=>p.v).join('');
+  return v;
+}
+
+/* ========= ЕКРАНИ ========= */
+const app = $('#app');
+let state = null;
+
+function totalStars(){ return LESSONS.reduce((s,l)=>s+(progress[l.id]||0),0); }
+
+function home(){
+  state=null; keyHandler=null; window.scrollTo(0,0);
+  app.innerHTML='';
+  const top=h('div',{class:'top'},
+    h('div',{}, h('div',{class:'muted', style:'font-weight:800'},CONFIG.sub), h('h1',{},CONFIG.title)),
+    h('div',{class:'stars-total'}, '★ '+totalStars()+' / '+(LESSONS.length*3))
+  );
+  app.append(top);
+
+  const heroBody = typeof CONFIG.hero==='function' ? CONFIG.hero() : h('div',{html:CONFIG.hero});
+  hydrateWords(heroBody);
+  app.append(h('div',{class:'hero'}, h('div',{class:'card'},
+    h('h2',{},CONFIG.heroTitle), heroBody,
+    h('p',{class:'muted',style:'margin-top:12px'},'Проходь уроки по черзі: спочатку коротке пояснення, потім вправи. За кожен урок — до трьох зірок. Чим менше помилок, тим більше зірок.')
+  )));
+
+  if(ERRQ.length) app.append(h('div',{class:'grid',style:'margin-bottom:14px'},
+    h('button',{class:'lesson-card rq', onclick:startRepeat},
+      h('span',{class:'num'},'Повторення'),
+      h('span',{class:'t'},'🔁 Повторити помилки'),
+      h('span',{class:'muted',style:'font-size:14px'},'Чекає вправ: '+ERRQ.length+' · до '+RQ_N+' за раз'),
+      h('span',{class:'muted',style:'font-size:13px;margin-top:auto'},'Схожі вправи замість тих, де була помилка'))));
+  const grid=h('div',{class:'grid'});
+  LESSONS.forEach((l,i)=>{
+    const s=progress[l.id]||0;
+    grid.append(h('button',{class:'lesson-card'+(l.final?' final':'')+(s?' done':''), onclick:()=>openLesson(i)},
+      h('span',{class:'num'}, l.final?'Підсумок':'Урок '+(i+1)),
+      h('span',{class:'t'}, l.icon+' '+l.title),
+      h('span',{class:'muted',style:'font-size:14px'}, l.tasks.length+' вправ'),
+      h('span',{class:'st',style:'color:'+(s?'#e0a800':'#cfc5b0'),'aria-label':'зірок: '+s}, stars(s))
+    ));
+  });
+  app.append(grid);
+  app.append(kbHint(['Tab','обирати урок'],['Enter','відкрити']));
+  const firstOpen=[...grid.children].find((c,i)=>!(progress[LESSONS[i].id]>=3)) || grid.children[0];
+  focusEl(firstOpen);
+  app.append(h('div',{class:'actions',style:'justify-content:center;margin-top:20px'},
+    h('button',{class:'btn ghost small', onclick:(ev)=>{ if(resetArmed){ progress={}; saveProgress(); resetArmed=false; home(); } else { resetArmed=true; ev.currentTarget.textContent='Натисни ще раз, щоб стерти зірки'; } }},'Почати спочатку')
+  ));
+  if(CONFIG.links && CONFIG.links.length) app.append(h('div',{class:'secnav'}, h('span',{class:'muted',style:'font-weight:800'},'Інші розділи:'), CONFIG.links.map(l=>h('a',{href:l.href, class: l.cur?'cur':''}, l.t))));
+  app.append(h('div',{class:'foot'},'За матеріалами підручника «Українська мова та читання», 3 клас, '+(CONFIG.part||'ч. 1')+' (І. Большакова, М. Пристінська), '+CONFIG.footSec+'.'));
+}
+let resetArmed=false;
+
+function lessonHeader(l, i){
+  const total=(state&&state.tasks)?state.tasks.length:l.tasks.length;
+  const pct = state && state.i>=0 ? Math.round((state.i)/total*100) : 0;
+  return h('div',{class:'lhead'},
+    h('button',{class:'btn ghost small', onclick:home},'← Уроки'),
+    h('div',{class:'bar'}, h('i',{style:'width:'+pct+'%'})),
+    h('span',{class:'muted',style:'font-weight:800;font-size:14px;white-space:nowrap'}, state && state.i>=0 ? (Math.min(state.i+1,total))+' / '+total : 'Теорія')
+  );
+}
+
+function hydrateWords(root){
+  root.querySelectorAll('w[data-w]').forEach(w=>{
+    const parts=parseSpec(w.dataset.w);
+    const rev=new Set((w.dataset.rev||'').split(/\s+/).filter(Boolean));
+    const {el}=renderWord(parts,{rev});
+    w.replaceWith(el);
+  });
+}
+
+function openLesson(li){
+  const l=LESSONS[li];
+  state={li, i:-1, mistakes:0, t0:Date.now(), tasks:l.tasks.map((t,ti)=>({t, ti, src:t, rep:0}))};
+  window.scrollTo(0,0);
+  app.innerHTML='';
+  app.append(lessonHeader(l));
+  const c=h('div',{class:'card'}, h('div',{class:'task-n'}, l.final?'Підсумок':'Урок '+(li+1)), h('h2',{}, l.icon+' '+l.title));
+  const body=h('div',{html:l.theory}); c.append(body); hydrateWords(body);
+  const go=h('button',{class:'btn','data-primary':'', onclick:()=>{state.i=0; showTask();}}, 'До вправ →');
+  c.append(h('div',{class:'actions'}, go));
+  c.append(kbHint(['Enter','до вправ'],['Esc','до уроків']));
+  app.append(c);
+  keyHandler=null;
+  setTimeout(()=>go.focus({preventScroll:true}),0);
+}
+
+function showTask(){
+  const l=state.rq ? RQ_LESSON : LESSONS[state.li];
+  if(state.i>=state.tasks.length) return state.rq ? finishRepeat() : finishLesson();
+  window.scrollTo(0,0);
+  app.innerHTML='';
+  app.append(lessonHeader(l));
+  const en=state.tasks[state.i], t=en.t;
+  keyHandler=null;
+  const card=h('div',{class:'card'+(en.rep||state.rq?' rep':'')});
+  card.append(h('div',{class:'task-n'}, state.rq ? '🔁 Повторення · вправа '+(state.i+1) : en.rep ? '🔁 Повторюємо схожу вправу' : 'Вправа '+(state.i+1)));
+  app.append(card);
+  const done=(err)=>{
+    if(en.answered) return; en.answered=true;
+    if(state.rq){ if(err===0) state.okc++; if(qHit(en.lid, en.ti, err===0)) state.fixed++; return; }
+    if(!en.rep){ state.mistakes+=err; if(err>0){ qAdd(l.id, en.ti); insertRepeat(en); } }
+    else { qHit(l.id, en.ti, err===0); if(err>0 && en.rep<2) insertRepeat(en); }
+  };
+  const next=()=>{ state.i++; showTask(); };
+  ({choice:taskChoice, mark:taskMark, sort:taskSort, parse:taskParse, pick:taskPick})[t.type](card,t,done,next);
+}
+
+function insertRepeat(en){
+  const pos=Math.min(state.i+RND(3,5), state.tasks.length);
+  state.tasks.splice(pos, 0, {t:twinOf(en.src), ti:en.ti, src:en.src, rep:(en.rep||0)+1});
+}
+const RQ_LESSON={id:'_rq', title:'Повторення помилок', icon:'🔁', tasks:[]};
+const RQ_N=8;
+function startRepeat(){
+  const items=shuf(ERRQ).slice(0,RQ_N).map(s=>({t:twinOf(srcTask(s)), ti:s.ti, lid:s.l, src:srcTask(s)}));
+  if(!items.length) return home();
+  state={li:-1, rq:true, i:0, mistakes:0, okc:0, fixed:0, t0:Date.now(), tasks:items};
+  emit('session',{kind:'repeat', n:items.length});
+  showTask();
+}
+function finishRepeat(){
+  const n=state.tasks.length, ok=state.okc, fx=state.fixed;
+  emit('repeat_done',{n, ok, fixed:fx, ms:Date.now()-state.t0});
+  window.scrollTo(0,0); app.innerHTML='';
+  app.append(h('div',{class:'lhead'}, h('button',{class:'btn ghost small', onclick:home},'← Уроки'), h('div',{class:'bar'},h('i',{style:'width:100%'}))));
+  const left=ERRQ.length;
+  const card=h('div',{class:'card center'},
+    h('div',{class:'task-n'},'🔁 Повторення помилок'),
+    h('h2',{}, ok===n?'Усе правильно!':'Повторення завершено'),
+    h('p',{}, 'З першої спроби: '+ok+' з '+n+'.'+(fx?' Помилок виправлено назавжди: '+fx+'.':'')),
+    h('p',{class:'muted'}, left?'На повторення ще чекає: '+left+'. Кожна вправа знімається після двох правильних відповідей поспіль.':'Черга повторення порожня. 🎉'),
+    h('div',{class:'actions',style:'justify-content:center'},
+      left ? h('button',{class:'btn','data-primary':'', onclick:startRepeat},'Ще повторити') : null,
+      h('button',{class:left?'btn ghost':'btn', 'data-primary':left?false:'', onclick:home},'До всіх уроків')),
+    kbHint(['Enter', left?'ще повторити':'до уроків'],['Esc','до уроків'])
+  );
+  state=null; app.append(card); keyHandler=null;
+  focusEl(card.querySelector('[data-primary]'));
+}
+
+function nextBtn(next,label='Далі →'){ keyHandler=null; const b=h('button',{class:'btn','data-primary':'', onclick:next}, label); focusEl(b); return h('div',{class:'actions'}, b); }
+
+/* --- Вибір --- */
+function taskChoice(card,t,done,next){
+  card.append(h('div',{class:'task-q'}, t.q));
+  if(t.big) card.append(h('div',{class:'big', html:t.big}));
+  const fb=h('div',{class:'fb', role:'status', 'aria-live':'polite'});
+  const opts=h('div',{class:'opts', role:'group'});
+  let err=0, finished=false;
+  t.opts.forEach((o,i)=>{
+    const b=h('button',{class:'opt', type:'button'}, h('span',{class:'n','aria-hidden':'true'}, String(i+1)), o);
+    b.addEventListener('click',()=>{
+      if(finished) return;
+      if(i===t.a){
+        finished=true; b.classList.add('ok');
+        opts.querySelectorAll('.opt').forEach(x=>x.disabled=true);
+        fb.className='fb show ok'; fb.innerHTML=(err?'Тепер правильно! ':'Правильно! ')+(t.why||'');
+        done(err); card.append(nextBtn(next));
+      } else {
+        err++; b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); b.disabled=true;
+        focusEl([...opts.querySelectorAll('.opt')].find(x=>!x.disabled));
+        fb.className='fb show bad'; fb.textContent='Ще не так. Подумай і спробуй інший варіант.';
+      }
+    });
+    opts.append(b);
+  });
+  card.append(opts, fb, kbHint(['1–'+t.opts.length,'вибрати відповідь'],['← →','між варіантами'],['Enter','далі'],['Esc','до уроків']));
+  const all=()=>[...opts.querySelectorAll('.opt')];
+  keyHandler=(e)=>{
+    if(finished) return false;
+    const n=parseInt(e.key,10);
+    if(n>=1 && n<=t.opts.length){ const b=all()[n-1]; if(!b.disabled) b.click(); return true; }
+    if(['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].includes(e.key)){
+      const en=all().filter(x=>!x.disabled); let i=en.indexOf(document.activeElement);
+      i = (e.key==='ArrowRight'||e.key==='ArrowDown') ? (i+1)%en.length : (i<=0?en.length-1:i-1);
+      en[i].focus(); return true;
+    }
+    return false;
+  };
+  focusEl(all()[0]);
+}
+
+/* --- Позначити частину --- */
+function hintFor(key, t, parts){
+  const rel = t.rel ? ' Споріднені слова: '+t.rel+'.' : '';
+  return {
+    e:'Зміни слово за питаннями (немає кого? чого? бачу кого? що? ким? чим?) і подивись, що змінюється в кінці. Якщо в кінці нічого не змінюється — закінчення нульове: натисни порожню клітинку.',
+    stem:'Основа — це все слово без закінчення. Спершу знайди закінчення.',
+    r:'Корінь — спільна частина споріднених слів.'+rel,
+    p:'Префікс стоїть перед коренем. Спробуй прибрати його — чи залишиться споріднене слово?',
+    s:'Суфікс стоїть після кореня, перед закінченням.'
+  }[key];
+}
+function markStep(mount, parts, rev, key, opt, onDone){
+  // opt: {none, q, t, slot}
+  mount.innerHTML='';
+  mount.append(h('div',{class:'task-q'}, opt.q || ('Познач '+NAMES[key])));
+  const sel=new Set();
+  const disabled=new Set([...rev].filter(k=>k!=='stem'));
+  const holder=h('div',{class:'center',style:'margin:8px 0 6px'});
+  let tilesRef=[];
+  const draw=()=>{
+    holder.innerHTML='';
+    const {el,tiles}=renderWord(parts,{rev, interactive:true, slot: key==='e', disabledKeys:disabled, onTap:(i,tile)=>{
+      if(sel.has(i)){sel.delete(i); tile.classList.remove('sel');} else {sel.add(i); tile.classList.add('sel');}
+      tile.setAttribute('aria-pressed', sel.has(i)?'true':'false');
+    }});
+    tiles.forEach(x=>{ if(!x.disabled) x.setAttribute('aria-pressed','false'); if(x.dataset.i==='slot') x.setAttribute('aria-label','порожня клітинка — нульове закінчення'); });
+    tilesRef=tiles; holder.append(el);
+  };
+  draw();
+  mount.append(holder);
+  const fb=h('div',{class:'fb', role:'status','aria-live':'polite'});
+  let err=0;
+  const ans=answerFor(parts,key);
+  const finish=(ok)=>{
+    actions.remove();
+    rev.add(key);
+    holder.innerHTML=''; holder.append(renderWord(parts,{rev}).el);
+    const txt = key==='e' && ans.has('slot') ? 'нульове' : (ans.size? partText(parts,key):'');
+    if(ok){ fb.className='fb show ok'; fb.innerHTML = (ans.size===0 ? 'Правильно! '+(key==='p'?'Префікса':'Суфікса')+' тут немає.' : 'Правильно! '+cap(NAMES[key])+': <b>'+(txt==='нульове'?'нульове закінчення':(key==='p'?txt+'-':key==='s'?'-'+txt+'-':key==='e'?'-'+txt:txt))+'</b>.'); }
+    else { fb.className='fb show info'; fb.innerHTML = 'Ось правильна відповідь: '+(ans.size===0?'тут немає '+(key==='p'?'префікса':'суфікса'):NAMES[key]+' — <b>'+(txt==='нульове'?'нульове закінчення':txt)+'</b>')+'. Подивись на позначку.'; }
+    keyHandler=null; kb.remove();
+    onDone(err, fb);
+  };
+  const check=()=>{
+    if(sel.size===0){ fb.className='fb show bad'; fb.textContent=opt.none?'Натисни на букви або кнопку «Немає».':'Натисни на букви, щоб їх вибрати.'; return; }
+    if(setEq(sel,ans)) return finish(true);
+    wrong();
+  };
+  const wrong=()=>{
+    err++;
+    holder.firstChild && (holder.firstChild.classList.remove('flash-bad'), void holder.offsetWidth, holder.firstChild.classList.add('flash-bad'));
+    if(err>=3) return finish(false);
+    fb.className='fb show bad'; fb.textContent='Не зовсім. '+hintFor(key,opt.t||{},parts);
+    clearSel(); focusTile(0);
+  };
+  const clearSel=()=>{ sel.clear(); tilesRef.forEach(x=>{x.classList.remove('sel'); if(!x.disabled) x.setAttribute('aria-pressed','false');}); };
+  const enabled=()=>tilesRef.filter(x=>!x.disabled);
+  const focusTile=(i)=>{ const en=enabled(); if(en.length) en[(i+en.length)%en.length].focus({preventScroll:true}); };
+  const actions=h('div',{class:'actions'});
+  if(opt.none) actions.append(h('button',{class:'btn ghost', onclick:()=>{ if(ans.size===0) finish(true); else wrong(); }},'Немає'));
+  actions.append(h('button',{class:'btn ghost', onclick:()=>{clearSel(); fb.className='fb';}},'Очистити'));
+  actions.append(h('button',{class:'btn', onclick:check},'Перевірити'));
+  const kbItems=[['← →','рухатися по буквах'],['Пробіл','вибрати букву'],['Enter','перевірити'],['Backspace','очистити']];
+  if(opt.none) kbItems.push(['0','«Немає»']);
+  kbItems.push(['Esc','до уроків']);
+  const kb=kbHint(...kbItems);
+  mount.append(actions, fb, kb);
+  keyHandler=(e)=>{
+    const ae=document.activeElement, onTile=tilesRef.includes(ae);
+    if(e.key==='ArrowRight'||e.key==='ArrowDown'){ const en=enabled(); focusTile(onTile? en.indexOf(ae)+1 : 0); return true; }
+    if(e.key==='ArrowLeft'||e.key==='ArrowUp'){ const en=enabled(); focusTile(onTile? en.indexOf(ae)-1 : -1); return true; }
+    if(e.key==='Home'){ focusTile(0); return true; }
+    if(e.key==='End'){ focusTile(-1); return true; }
+    if(e.key===' ' && !onTile && (!ae || ae.tagName!=='BUTTON')){ focusTile(0); return true; }
+    if(e.key==='Enter' && (onTile || !ae || ae===document.body)){ check(); return true; }
+    if(e.key==='Backspace'||e.key==='Delete'){ clearSel(); fb.className='fb'; return true; }
+    if(opt.none && (e.key==='0'||e.key==='н'||e.key==='Н')){ if(ans.size===0) finish(true); else wrong(); return true; }
+    return false;
+  };
+  focusTile(0);
+}
+function cap(s){return s.charAt(0).toUpperCase()+s.slice(1);}
+
+function taskMark(card,t,done,next){
+  const parts=parseSpec(t.w);
+  const mount=h('div');
+  card.append(mount);
+  markStep(mount, parts, new Set(), t.part, {none:t.none, q:t.q, t}, (err)=>{ done(err); mount.append(nextBtn(next)); });
+}
+
+/* --- Позначити слово чи букву --- */
+// t.text: 'Тарасе, чи *малював* ти?' — зірочки позначають правильні слова; t.word: 'берЕза' — велика буква = наголошена
+function pickTokens(t){
+  if(t.word) return [...t.word].map(ch=>({txt:ch.toLowerCase(), ok: ch!==ch.toLowerCase()}));
+  return t.text.split(/\s+/).map(w=>({txt:w.replace(/\*/g,''), ok:w.includes('*')}));
+}
+function taskPick(card,t,done,next){
+  card.append(h('div',{class:'task-q'}, t.q));
+  if(t.big) card.append(h('div',{class:'big', html:t.big}));
+  const toks=pickTokens(t);
+  const ans=new Set(toks.map((x,i)=>x.ok?String(i):null).filter(x=>x!==null));
+  const box=h('div',{class:'picks', role:'group'});
+  const sel=new Set(); let err=0, finished=false;
+  const tiles=toks.map((tk,i)=>{
+    const b=h('button',{type:'button', class:'ptile'+(t.word?' letter':''), 'aria-pressed':'false'}, tk.txt);
+    b.addEventListener('click',()=>{ if(finished) return; const k=String(i); if(sel.has(k)){sel.delete(k);b.classList.remove('sel');} else {sel.add(k);b.classList.add('sel');} b.setAttribute('aria-pressed',sel.has(k)?'true':'false'); });
+    box.append(b); return b;
+  });
+  const fb=h('div',{class:'fb', role:'status','aria-live':'polite'});
+  const clearSel=()=>{ sel.clear(); tiles.forEach(x=>{x.classList.remove('sel'); x.setAttribute('aria-pressed','false');}); };
+  const showAns=()=>{ tiles.forEach((x,i)=>{ x.classList.remove('sel'); if(ans.has(String(i))){ x.classList.add('ok'); if(t.word) x.textContent=toks[i].txt+'́'; } x.disabled=true; }); };
+  const focusTile=(i)=>{ tiles[(i+tiles.length)%tiles.length].focus({preventScroll:true}); };
+  const actions=h('div',{class:'actions'});
+  const kbItems=[['← →', t.word?'по буквах':'по словах'],['Пробіл','вибрати'],['Enter','перевірити'],['Backspace','очистити']];
+  if(t.none) kbItems.push(['0','«Немає»']);
+  kbItems.push(['Esc','до уроків']);
+  const kb=kbHint(...kbItems);
+  const finish=(ok)=>{
+    finished=true; showAns(); actions.remove(); kb.remove(); keyHandler=null;
+    fb.className='fb show '+(ok?'ok':'info');
+    fb.innerHTML=(ok?(err?'Тепер правильно! ':'Правильно! '):'Ось правильна відповідь. ')+(t.why||'');
+    done(err); card.append(nextBtn(next));
+  };
+  const wrong=()=>{
+    err++; box.classList.remove('flash-bad'); void box.offsetWidth; box.classList.add('flash-bad');
+    if(err>=3) return finish(false);
+    fb.className='fb show bad'; fb.textContent='Не зовсім. '+(t.hint||'Подумай ще раз.');
+    clearSel(); focusTile(0);
+  };
+  const check=()=>{
+    if(sel.size===0){ fb.className='fb show bad'; fb.textContent=t.none?'Вибери або натисни «Немає».':(t.word?'Натисни на букву.':'Натисни на слова, щоб їх вибрати.'); return; }
+    if(setEq(sel, ans)) finish(true); else wrong();
+  };
+  if(t.none) actions.append(h('button',{class:'btn ghost', onclick:()=>{ if(ans.size===0) finish(true); else wrong(); }},'Немає'));
+  actions.append(h('button',{class:'btn ghost', onclick:()=>{clearSel(); fb.className='fb';}},'Очистити'));
+  actions.append(h('button',{class:'btn', onclick:check},'Перевірити'));
+  card.append(box, actions, fb, kb);
+  keyHandler=(e)=>{
+    if(finished) return false;
+    const ae=document.activeElement, on=tiles.includes(ae), i=tiles.indexOf(ae);
+    if(e.key==='ArrowRight'||e.key==='ArrowDown'){ focusTile(on?i+1:0); return true; }
+    if(e.key==='ArrowLeft'||e.key==='ArrowUp'){ focusTile(on?i-1:-1); return true; }
+    if(e.key==='Home'){ focusTile(0); return true; }
+    if(e.key==='End'){ focusTile(-1); return true; }
+    if(e.key===' ' && !on && (!ae || ae.tagName!=='BUTTON')){ focusTile(0); return true; }
+    if(e.key==='Enter' && (on || !ae || ae===document.body)){ check(); return true; }
+    if(e.key==='Backspace'||e.key==='Delete'){ clearSel(); fb.className='fb'; return true; }
+    if(t.none && (e.key==='0'||e.key==='н'||e.key==='Н')){ if(ans.size===0) finish(true); else wrong(); return true; }
+    return false;
+  };
+  focusTile(0);
+}
+
+/* --- Розподіл --- */
+function taskSort(card,t,done,next){
+  card.append(h('div',{class:'task-q'}, t.q));
+  const list=h('div',{class:'sort-list'});
+  let left=t.items.length, err=0;
+  const items=[...t.items].sort(()=>Math.random()-.5);
+  items.forEach(([w,b])=>{
+    const row=h('div',{class:'sort-item'});
+    const res=h('span',{class:'res'},'✓ '+t.buckets[b]);
+    const bk=h('div',{class:'bk'});
+    t.buckets.forEach((name,bi)=>{
+      bk.append(h('button',{type:'button','aria-label':w+' — '+name, onclick:()=>{
+        if(row.classList.contains('ok')) return;
+        if(bi===b){ row.classList.remove('bad'); row.classList.add('ok'); left--;
+          if(left===0){ done(err); fb.className='fb show ok'; fb.textContent= err? 'Готово! Усе розкладено.':'Чудово! Жодної помилки.'; card.append(nextBtn(next)); }
+          else focusRow(nextOpen(row)); }
+        else { err++; row.classList.remove('bad'); void row.offsetWidth; row.classList.add('bad'); }
+      }}, h('span',{class:'n','aria-hidden':'true'},String(bi+1)), name));
+    });
+    row.append(h('span',{class:'w'},w), bk, res);
+    list.append(row);
+  });
+  const fb=h('div',{class:'fb', role:'status','aria-live':'polite'});
+  card.append(list, fb, kbHint(['↑ ↓','між словами'],['1–'+t.buckets.length,'розкласти слово'],['Enter','далі'],['Esc','до уроків']));
+  const rows=()=>[...list.querySelectorAll('.sort-item')];
+  const open=()=>rows().filter(r=>!r.classList.contains('ok'));
+  const curRow=()=>{ const ae=document.activeElement; const r=ae&&ae.closest&&ae.closest('.sort-item'); return (r && !r.classList.contains('ok')) ? r : open()[0]; };
+  const focusRow=(r)=>{ if(r) r.querySelector('.bk button').focus({preventScroll:false}); };
+  const nextOpen=(r)=>{ const all=rows(); const i=all.indexOf(r); return all.slice(i+1).find(x=>!x.classList.contains('ok')) || open()[0]; };
+  keyHandler=(e)=>{
+    if(left===0) return false;
+    const n=parseInt(e.key,10);
+    if(n>=1 && n<=t.buckets.length){ const r=curRow(); if(r){ r.querySelectorAll('.bk button')[n-1].click(); } return true; }
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      const o=open(); const r=curRow(); let i=o.indexOf(r);
+      i = e.key==='ArrowDown' ? (i+1)%o.length : (i<=0?o.length-1:i-1);
+      focusRow(o[i]); return true;
+    }
+    if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+      const r=curRow(); if(!r) return false; const bs=[...r.querySelectorAll('.bk button')]; let i=bs.indexOf(document.activeElement);
+      i = e.key==='ArrowRight' ? (i+1)%bs.length : (i<=0?bs.length-1:i-1); bs[i].focus(); return true;
+    }
+    return false;
+  };
+  focusRow(open()[0]);
+}
+
+/* --- Повний розбір --- */
+function taskParse(card,t,done,next){
+  const parts=parseSpec(t.w);
+  const word=parts.map(p=>p.v).join('');
+  card.append(h('div',{class:'task-q'},'Розбери слово за будовою: «'+word+'»'));
+  const stepsBar=h('div',{class:'parse-steps'});
+  const labels=['Закінчення','Основа','Корінь','Префікс','Суфікс'];
+  const spans=labels.map(x=>h('span',{},x)); stepsBar.append(...spans);
+  card.append(stepsBar);
+  const mount=h('div'); card.append(mount);
+  const rev=new Set(); let total=0;
+  const setStep=(n)=>spans.forEach((s,i)=>{s.className= i<n?'done':(i===n?'on':'');});
+  const seq=[
+    {key:'e', q:'Крок 1. Зміни слово й познач закінчення.'},
+    {key:'stem'},
+    {key:'r', q:'Крок 3. Добери споріднені слова й познач корінь.'},
+    {key:'p', q:'Крок 4. Чи є префікс перед коренем? Познач його або натисни «Немає».', none:true},
+    {key:'s', q:'Крок 5. Чи є суфікс між коренем і закінченням? Познач або натисни «Немає».', none:true}
+  ];
+  let k=0;
+  const run=()=>{
+    setStep(k);
+    if(k>=seq.length){
+      done(total);
+      mount.innerHTML='';
+      mount.append(h('div',{class:'center',style:'margin:8px 0'}, renderWord(parts,{rev}).el));
+      const pr=partText(parts,'p'), r=partText(parts,'r'), s=partText(parts,'s'), e=partText(parts,'e');
+      mount.append(h('div',{class:'fb show ok', html:'Слово розібране! '+
+        (pr?'Префікс <b class="c-p">'+pr+'-</b>, ':'Префікса немає, ')+
+        'корінь <b class="c-r">'+r+'</b>, '+
+        (s?'суфікс <b class="c-s">-'+s+'-</b>, ':'суфікса немає, ')+
+        'закінчення <b class="c-e">'+(e?'-'+e:'нульове')+'</b>.'+(t.rel?' Споріднені: '+t.rel+'.':'')}));
+      mount.append(nextBtn(next));
+      return;
+    }
+    const st=seq[k];
+    if(st.key==='stem'){
+      rev.add('stem');
+      mount.innerHTML='';
+      mount.append(h('div',{class:'task-q'},'Крок 2. Основа'));
+      mount.append(h('div',{class:'center',style:'margin:8px 0'}, renderWord(parts,{rev}).el));
+      mount.append(h('div',{class:'fb show info', html:'Усе, що залишилося без закінчення, — основа: <b>'+partText(parts,'stem')+'</b>.'}));
+      mount.append(nextBtn(()=>{k++; run();}));
+      mount.append(kbHint(['Enter','далі'],['Esc','до уроків']));
+      return;
+    }
+    markStep(mount, parts, rev, st.key, {none:st.none, q:st.q, t}, (err)=>{
+      total+=err;
+      mount.append(nextBtn(()=>{k++; run();}, 'Наступний крок →'));
+    });
+  };
+  run();
+}
+
+/* --- Підсумок уроку --- */
+function finishLesson(){
+  const l=LESSONS[state.li];
+  const m=state.mistakes;
+  const s = m===0?3 : m<=Math.max(2,Math.round(l.tasks.length*0.25))?2 : 1;
+  const prev=progress[l.id]||0;
+  if(s>prev){ progress[l.id]=s; saveProgress(); }
+  emit('lesson',{lesson:l.id, stars:s, mistakes:m, n:l.tasks.length, reps:state.tasks.length-l.tasks.length, ms:Date.now()-state.t0});
+  payLesson(l.id, s);
+  window.scrollTo(0,0);
+  app.innerHTML='';
+  app.append(h('div',{class:'lhead'}, h('button',{class:'btn ghost small', onclick:home},'← Уроки'), h('div',{class:'bar'},h('i',{style:'width:100%'}))));
+  const msg = s===3?'Бездоганно!':s===2?'Дуже добре!':'Урок пройдено!';
+  const nextIdx = state.li+1<LESSONS.length ? state.li+1 : null;
+  const card=h('div',{class:'card center'},
+    h('div',{class:'task-n'}, l.title),
+    h('h2',{}, msg),
+    h('div',{class:'result-stars',style:'color:#e0a800'}, stars(s)),
+    h('p',{}, m===0?'Жодної помилки!':'Помилок: '+m+'. '+(s<3?'Пройди урок ще раз, щоб отримати три зірки.':'')),
+    h('div',{class:'actions',style:'justify-content:center'},
+      h('button',{class:'btn ghost', onclick:()=>openLesson(state.li)},'Ще раз'),
+      nextIdx!=null ? h('button',{class:'btn','data-primary':'', onclick:()=>openLesson(nextIdx)},'Наступний урок →') : h('button',{class:'btn','data-primary':'', onclick:home},'До всіх уроків')
+    ),
+    kbHint(['Enter', nextIdx!=null?'наступний урок':'до уроків'],['Tab','інші кнопки'],['Esc','до уроків'])
+  );
+  app.append(card); keyHandler=null;
+  focusEl(card.querySelector('[data-primary]'));
+}
+
+/* ========= КЛАВІАТУРА ========= */
+let keyHandler=null;
+function focusEl(el){ if(el) setTimeout(()=>el.focus({preventScroll:false}),0); }
+function kbHint(...items){ return h('div',{class:'kb'}, items.map(([k,t])=>h('span',{}, ...k.split(' ').map(x=>h('kbd',{},x)), ' '+t))); }
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey) return;
+  if(e.key==='Escape' && state){ e.preventDefault(); home(); return; }
+  if(keyHandler && keyHandler(e)){ e.preventDefault(); return; }
+  if(e.key==='Enter'){
+    const ae=document.activeElement;
+    if(ae && ae.tagName==='BUTTON' && !ae.disabled) return; // кнопку натисне сам браузер
+    const prim=[...document.querySelectorAll('[data-primary]')].pop();
+    if(prim){ e.preventDefault(); prim.click(); }
+  }
+});
+home();
+</script>
+</body>
+</html>
