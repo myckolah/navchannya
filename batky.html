@@ -111,15 +111,14 @@ async function draws(){
 }
 
 /* ---------- Каталог ---------- */
-function alertBox(msg){ const d=document.createElement('div'); d.className='err'; d.textContent=msg; tab().prepend(d); }
 async function toys(){
   const { data: tiers } = await sb.from('tiers').select('*').order('sort');
   const { data: list, error } = await sb.from('toys').select('*').neq('status','removed').order('created_at');
   if (error) { tab().innerHTML = `<div class="err">${E(error.message)}</div>`; return; }
-  const st = {available:'у скрині', drawn:'витягнуто, чекає видачі', given:'видано', declined:'відхилена бажанка'};
+  const st = {available:'у скрині', drawn:'витягнуто, чекає видачі', given:'видано', declined:'не для скрині'};
   const wl = list.filter(x=>x.status==='wish');
-  const wishHtml = wl.length ? `<h2>🧸 Бажанки на оцінку (${wl.length})</h2>` + wl.map(x=>`<div class="card toy" style="margin-bottom:8px">${x.photo_path?`<img src="${Skarb.photoUrl(x.photo_path)}">`:'<span style="font-size:40px">🧸</span>'}<div style="flex:1"><b>${E(x.name)}</b><div class="small mut">дитина запропонувала ${new Date(x.suggested_at).toLocaleDateString('uk-UA')}</div>
-      <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><select data-wt="${x.id}">${tiers.map(t=>`<option value="${t.tier}">${E(t.name)} (${t.price} 🪙)</option>`).join('')}</select><input data-wp="${x.id}" type="number" min="0" placeholder="ціна, грн" style="width:110px"><button class="btn small" data-wok="${x.id}">В скриню</button><button class="btn sec small" data-wno="${x.id}">Ні</button></div></div></div>`).join('') : '';
+  const wishHtml = wl.length ? `<h2>📸 Нові фото від дитини (${wl.length})</h2>` + wl.map(x=>`<div class="card toy" style="margin-bottom:8px">${x.photo_path?`<img src="${Skarb.photoUrl(x.photo_path)}">`:'<span style="font-size:40px">🧸</span>'}<div style="flex:1"><b>${E(x.name)}</b><div class="small mut">дитина сфотографувала ${new Date(x.suggested_at).toLocaleDateString('uk-UA')}</div>
+      <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><select data-wt="${x.id}">${tiers.map(t=>`<option value="${t.tier}">${E(t.name)} (${t.price} 🪙)</option>`).join('')}</select><input data-wp="${x.id}" type="number" min="0" placeholder="ціна, грн" style="width:110px"><button class="btn small" data-wok="${x.id}">В скриню</button><button class="btn sec small" data-wno="${x.id}">Не в скриню</button></div></div></div>`).join('') : '';
   tab().innerHTML = wishHtml + `<div class="card"><b>Додати іграшку</b><div class="row" style="margin-top:8px"><input id="tn" placeholder="Назва" style="flex:1;min-width:180px">
       <select id="tt">${tiers.map(t=>`<option value="${t.tier}">${E(t.name)} (${t.price} 🪙)</option>`).join('')}</select><input type="file" id="tp" accept="image/*"><button class="btn" id="add">Додати</button></div><div class="small mut" id="am">Дитина бачить лише скриню й кількість сюрпризів; назву й фото — після відкриття.</div></div>`
    + tiers.map(t=>`<h2>${E(t.name)} — ${t.price} 🪙</h2>`+(list.filter(x=>x.tier===t.tier).map(x=>`<div class="card toy">${x.photo_path?`<img src="${Skarb.photoUrl(x.photo_path)}">`:'<span style="font-size:40px">🧸</span>'}<div style="flex:1"><b>${E(x.name)}</b><div class="small mut">${st[x.status]||x.status}${x.price_uah!=null?' · '+x.price_uah+' грн':''}</div></div>${x.status==='available'?`<button class="btn sec small" data-rm="${x.id}">Прибрати</button>`:''}</div>`).join('')||'<div class="card mut">Порожньо</div>')).join('');
