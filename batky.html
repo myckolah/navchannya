@@ -298,27 +298,83 @@ function schoolObj(rows){ const o = {math:null, ukr:null};
   rows.forEach(r => { if (r.item === '*') { o[r.subj] = o[r.subj] || {}; } });
   rows.forEach(r => { if (r.item !== '*' && o[r.subj]) o[r.subj][r.item] = r.status; });
   return o; }
+/* «🏫 Школа»: «у школі дійшли до с. N» по частинах підручника → статуси тем автоматично (012_school_pages.sql).
+   Тема своєї частини з першою сторінкою ≤ N — 🏫 вивчено; ≤ N + school.soon_pages — 🔜 скоро; інакше — ще ні.
+   Теми без сторінок і «з інших підручників» — лише вручну. Ручний стан (manual) перекриває авто; «↺ авто» повертає. */
+function schoolTopics(sj){
+  const N = window.SKARB_NAMES || {};
+  if (sj === 'math') { const M = N.math || {}; return (N.mathOrder || Object.keys(M)).map(id => { const m = M[id] || {};
+    return { id, label: (m.em ? m.em + ' ' : '') + (m.t || id), pages: m.pages || '', part: m.part || 1, start: (m.start == null ? null : m.start) }; }); }
+  return TRAINERS.slice(1).map(([t, , keys]) => { const u = (N.ukr || {})[keys[0]] || {};
+    return { id: keys[0], label: t, pages: u.p || '', part: u.part || null, start: (u.start == null ? null : u.start) }; });
+}
+function schoolAuto(t, page, soonP){
+  if (!(t.part === 1 || t.part === 2) || t.start == null) return '';
+  const n = page[t.part]; if (n == null) return '';
+  return t.start <= n ? 'done' : (t.start <= n + soonP ? 'soon' : '');
+}
+async function schoolRecalc(sj, rows, page, soonP){
+  /* Перерахувати авто-рядки предмета: видалити старі авто (manual=false), вставити нові. Ручні не чіпаємо. */
+  const manual = new Set(rows.filter(r => r.subj === sj && r.manual).map(r => r.item));
+  const old = rows.filter(r => r.subj === sj && !r.manual && (r.status === 'soon' || r.status === 'done')).map(r => r.item);
+  if (old.length) { const r = await sb.from('school').delete().eq('subj', sj).in('item', old); if (r.error) return r.error; }
+  const now = new Date().toISOString();
+  const ins = schoolTopics(sj).filter(t => !manual.has(t.id)).map(t => ({ t, k: schoolAuto(t, page, soonP) })).filter(x => x.k)
+    .map(x => ({ subj: sj, item: x.t.id, status: x.k, manual: false, updated_at: now }));
+  if (ins.length) { const r = await sb.from('school').upsert(ins); if (r.error) return r.error; }
+  return null;
+}
 async function schooltab(){
-  const { data, error } = await sb.from('school').select('subj,item,status');
+  const [{ data, error }, rt] = await Promise.all([sb.from('school').select('subj,item,status,val,manual'), sb.from('rates').select('key,value').eq('key', 'school.soon_pages')]);
   if (error) { errView(error); return; }
-  const cur = {math:{}, ukr:{}}, set = {math:false, ukr:false};
-  data.forEach(r => { if (r.item === '*') set[r.subj] = true; else cur[r.subj][r.item] = r.status; });
+  const soonP = rt && rt.data && rt.data[0] ? Number(rt.data[0].value) : 10;
+  const rows = data || [], st = {math:{}, ukr:{}}, set = {math:false, ukr:false}, page = {math:{}, ukr:{}};
+  rows.forEach(r => { if (r.item === '*') set[r.subj] = true; else if (r.status === 'page') page[r.subj][+r.item.slice(5)] = r.val; else st[r.subj][r.item] = r; });
   const LBL = [['','ще ні'],['soon','🔜 скоро'],['done','🏫 вивчено']];
-  const row = (sj, id, label) => { const v = cur[sj][id] || '';
-    return `<div class="row" style="justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #eee;flex-wrap:wrap"><span>${E(label)}</span><span class="row" style="gap:6px">${LBL.map(([k,l])=>`<button class="btn small ${v===k?'':'sec'}" data-sj="${sj}" data-id="${E(id)}" data-k="${k}">${l}</button>`).join('')}</span></div>`; };
-  const M = (window.SKARB_NAMES && window.SKARB_NAMES.math) || {};
+  const row = (sj, t) => { const r = st[sj][t.id]; const v = r ? (r.status === 'none' ? '' : r.status) : '';
+    const auto = !(r && r.manual); const canAuto = (t.part === 1 || t.part === 2) && t.start != null;
+    const tag = auto ? (canAuto ? '<span class="small mut">авто</span>' : '<span class="small mut">лише вручну</span>')
+                     : `<span class="small" style="color:#b45309">вручну</span>${canAuto ? ` <button class="btn sec small" data-au="${E(t.id)}" data-sj="${sj}" style="padding:2px 8px">↺ авто</button>` : ''}`;
+    return `<div class="row" style="justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #eee;flex-wrap:wrap"><span>${E(t.label)}${t.pages ? ` <span class="small mut">· ${E(t.pages)}</span>` : ''}</span><span class="row" style="gap:6px;align-items:center">${tag}${LBL.map(([k,l])=>`<button class="btn small ${v===k?'':'sec'}" data-sj="${sj}" data-id="${E(t.id)}" data-k="${k}">${l}</button>`).join('')}</span></div>`; };
+  const pageBox = (sj, p) => `<div class="row" style="gap:8px;align-items:center;margin:10px 0 4px;flex-wrap:wrap"><b>Частина ${p}</b><span class="small">у школі дійшли до с.</span><input type="number" min="1" max="400" data-pg="${sj}:${p}" value="${page[sj][p] == null ? '' : page[sj][p]}" style="width:90px"><button class="btn small" data-pgs="${sj}:${p}">Зберегти</button></div>`;
+  const groups = sj => { const T = schoolTopics(sj); let h = '';
+    for (const p of [1, 2]) { h += pageBox(sj, p) + T.filter(t => t.part === p).map(t => row(sj, t)).join(''); }
+    const other = T.filter(t => !(t.part === 1 || t.part === 2));
+    if (other.length) h += `<div style="margin:10px 0 4px"><b>Теми з інших підручників</b> <span class="small mut">— лише вручну</span></div>` + other.map(t => row(sj, t)).join('');
+    return h; };
   const notSet = `<p class="small mut">Ще не задавали — тренажер на пристроях дитини поки що використовує свої старі позначки. Перша ваша позначка стане головною для всіх пристроїв.</p>`;
-  tab().innerHTML = `<div class="card"><b>Що вже вивчили в школі</b><p class="small mut" style="margin:6px 0 0">Тренажери дитини беруть ці позначки при наступному відкритті (з інтернетом). <b>🏫 вивчено</b> — математика: тема йде в «Тренування дня» на повторення; українська: у розділі видно, що його вже пройшли в школі. <b>🔜 скоро</b> — математика: «Тренування дня» дає прості завдання для підготовки; українська: «можна підготуватися». <b>ще ні</b> — без позначки.</p></div>`
-    + `<div class="card"><b>🔢 Математика</b>${set.math ? '' : notSet}${Object.keys(M).map(id => row('math', id, (M[id].em||'') + ' ' + M[id].t)).join('')}</div>`
-    + `<div class="card"><b>📝 Українська мова — розділи</b>${set.ukr ? '' : notSet}${TRAINERS.slice(1).map(([t, , keys]) => row('ukr', keys[0], t)).join('')}</div><div class="small mut" id="scm"></div>`;
-  tab().querySelectorAll('[data-sj]').forEach(b => b.onclick = async () => {
-    const sj = b.dataset.sj, id = b.dataset.id, k = b.dataset.k, m = document.getElementById('scm');
-    tab().querySelectorAll('[data-sj]').forEach(x => x.disabled = true);
-    let r = await sb.from('school').upsert({subj: sj, item: '*', status: 'set', updated_at: new Date().toISOString()});
-    if (!r.error) r = k ? await sb.from('school').upsert({subj: sj, item: id, status: k, updated_at: new Date().toISOString()})
-                        : await sb.from('school').delete().eq('subj', sj).eq('item', id);
-    if (r.error) { m.textContent = 'Не збереглось: ' + r.error.message; tab().querySelectorAll('[data-sj]').forEach(x => x.disabled = false); return; }
-    const y = window.scrollY; await schooltab(); window.scrollTo(0, y);
+  tab().innerHTML = `<div class="card"><b>Що вже вивчили в школі</b><p class="small mut" style="margin:6px 0 0">Вкажіть, до якої сторінки дійшли в школі, — теми, що почалися раніше, стануть <b>🏫 вивчено</b>, а ті, що почнуться в найближчі ${soonP} сторінок, — <b>🔜 скоро</b>. Будь-яку тему можна перевизначити вручну. Тренажери дитини беруть позначки при наступному відкритті (з інтернетом).</p></div>`
+    + `<div class="card"><b>🔢 Математика</b>${set.math ? '' : notSet}${groups('math')}</div>`
+    + `<div class="card"><b>📝 Українська мова — розділи</b>${set.ukr ? '' : notSet}${groups('ukr')}</div><div class="small mut" id="scm"></div>`;
+  const msg = t => { const m = document.getElementById('scm'); if (m) m.textContent = t; };
+  const lock = on => tab().querySelectorAll('button,input').forEach(x => x.disabled = on);
+  const star = sj => sb.from('school').upsert({subj: sj, item: '*', status: 'set', updated_at: new Date().toISOString()});
+  const again = async () => { const y = window.scrollY; await schooltab(); window.scrollTo(0, y); };
+  const fail = e => { msg('Не збереглось: ' + (e.message || e)); lock(false); };
+  tab().querySelectorAll('[data-pgs]').forEach(b => b.onclick = async () => {
+    const [sj, p] = b.dataset.pgs.split(':'); const inp = tab().querySelector(`[data-pg="${sj}:${p}"]`); const raw = inp.value.trim();
+    const n = raw === '' ? null : parseInt(raw, 10); if (raw !== '' && !(n >= 1)) { msg('Сторінка — додатне число.'); return; }
+    lock(true); let r = await star(sj); if (r.error) return fail(r.error);
+    r = n == null ? await sb.from('school').delete().eq('subj', sj).eq('item', 'page:' + p)
+                  : await sb.from('school').upsert({subj: sj, item: 'page:' + p, status: 'page', val: n, manual: false, updated_at: new Date().toISOString()});
+    if (r.error) return fail(r.error);
+    const pg = Object.assign({}, page[sj]); if (n == null) delete pg[p]; else pg[p] = n;
+    const e = await schoolRecalc(sj, rows, pg, soonP); if (e) return fail(e);
+    await again();
+  });
+  tab().querySelectorAll('[data-k]').forEach(b => b.onclick = async () => {
+    const sj = b.dataset.sj, id = b.dataset.id, k = b.dataset.k;
+    lock(true); let r = await star(sj); if (r.error) return fail(r.error);
+    r = await sb.from('school').upsert({subj: sj, item: id, status: k || 'none', manual: true, updated_at: new Date().toISOString()});
+    if (r.error) return fail(r.error);
+    await again();
+  });
+  tab().querySelectorAll('[data-au]').forEach(b => b.onclick = async () => {
+    const sj = b.dataset.sj, id = b.dataset.au; const t = schoolTopics(sj).find(x => x.id === id);
+    lock(true); let r = await sb.from('school').delete().eq('subj', sj).eq('item', id); if (r.error) return fail(r.error);
+    const k = t ? schoolAuto(t, page[sj], soonP) : '';
+    if (k) { r = await sb.from('school').upsert({subj: sj, item: id, status: k, manual: false, updated_at: new Date().toISOString()}); if (r.error) return fail(r.error); }
+    await again();
   });
 }
 
