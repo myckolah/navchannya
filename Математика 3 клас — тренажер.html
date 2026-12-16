@@ -2448,7 +2448,8 @@ const LS='m3p50',LSE='m3ev';
 let prog={};try{prog=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
 let EV=[];try{EV=JSON.parse(localStorage.getItem(LSE)||'[]')}catch(e){}
 /* migrate old numeric counters (medals stay) */
-prog.st=prog.st||{};Object.keys(prog).forEach(k=>{if(typeof prog[k]=='number'&&!k.startsWith('_')){prog.st[k]={h:[],n:prog[k],medal:prog[k]>=10};delete prog[k]}});
+/* ts — службовий час збереження, не тема (до 17.12.2026 помилково ставав «темою» st.ts з медаллю) */
+prog.st=prog.st||{};delete prog.st.ts;Object.keys(prog).forEach(k=>{if(typeof prog[k]=='number'&&!k.startsWith('_')&&k!='ts'){prog.st[k]={h:[],n:prog[k],medal:prog[k]>=10};delete prog[k]}});
 prog.errq=prog.errq||[];prog.best=prog.best||{};if(prog._best!=null){prog.best.test_n=prog._best;delete prog._best}['h','o'].forEach(l=>{if(prog['_best_'+l]!=null){prog.best['test_'+l]=prog['_best_'+l];delete prog['_best_'+l]}});
 let S={view:'home'};
 let LV=prog._lvl||'n';

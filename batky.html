@@ -389,7 +389,7 @@ async function knowledge(){
   const now = Date.now(), D = 864e5;
   const mp = J('m3p50') || {}, st = mp.st || {};
   const lvN = {n:'⭐ звичайний', h:'🔥 складніше', o:'🏆 олімпіада'}, mt = {};
-  for (const [k, v] of Object.entries(st)) { const l = k.split('~')[1] || 'n'; const a = mt[l] || (mt[l] = {fresh:0, pale:0, work:0});
+  for (const [k, v] of Object.entries(st)) { if (k === 'ts') continue; const l = k.split('~')[1] || 'n'; const a = mt[l] || (mt[l] = {fresh:0, pale:0, work:0});
     if (v.medal) { (v.mt && now - v.mt >= 21*D) ? a.pale++ : a.fresh++; } else if ((v.n||0) > 0) a.work++; }
   const paid = J('skarb-paid') || {};
   const ukr = TRAINERS.filter(x => x[2][0] !== 'm3p50').map(([t,, keys]) => { const k = keys[0], pr = J(k) || {}, ag = J(k + '-age') || {}, eq = J(k + '-errq') || [];

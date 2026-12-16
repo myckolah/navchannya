@@ -102,7 +102,7 @@ function repeatItems(){
   const now = Date.now(), N = window.SKARB_NAMES || {math:{}, ukr:{}}, items = [];
   const MATH = SUBJECTS.find(x => x.t === 'Математика');
   const mp = lsJ('m3p50', {}); const st = mp.st || {};
-  const pale = Object.keys(st).filter(k => st[k] && st[k].medal && st[k].mt && now - st[k].mt >= 21*DAY);
+  const pale = Object.keys(st).filter(k => k !== 'ts' && st[k] && st[k].medal && st[k].mt && now - st[k].mt >= 21*DAY);
   if (pale.length) { const old = Math.min(...pale.map(k => st[k].mt));
     const names = pale.slice(0, 3).map(k => { const m = (N.math || {})[k.split('~')[0]] || {}; return m.t || k; });
     items.push({age: old, em:'🔢', t:'Математика: бліді медалі — ' + pale.length, sub: names.join(', ') + (pale.length > 3 ? '…' : ''), href: encodeURI(MATH.href) + '#repeat'}); }

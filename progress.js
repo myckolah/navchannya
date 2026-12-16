@@ -112,7 +112,9 @@
   function mergeMath(mine, theirs) {
     var a = JSON.parse(mine) || {}, b = JSON.parse(theirs) || {}, ch = false, x;
     var sa = a.st || (a.st = {}), sb = b.st || {};
+    if (sa.ts) { delete sa.ts; ch = true; }   /* службовий час, не тема (див. 15-state.js) */
     for (x in sb) {
+      if (x === 'ts') continue;
       var p = sa[x], q = sb[x]; if (!q) continue;
       var take = false;
       if (!p) take = true;
