@@ -6,7 +6,7 @@
      ні монет, ні зірок, ні медалей дитині не додається. Закрили вкладку — копія зникла. */
 (function () {
   var URL_ = 'https://dpqhimgevgugylzyetro.supabase.co', KEY = 'sb_publishable_7EkJF6pQXSUJOMivVo2FjQ_mp8IMVjA';
-  var RX = /^(m3p50|m3ev|[a-z0-9-]{1,30}-v[0-9]+(-errq)?)$/;   /* ключі прогресу тренажерів */
+  var RX = /^(m3p50|m3ev|skarb-paid|[a-z0-9-]{1,30}-v[0-9]+(-errq)?)$/;   /* ключі прогресу тренажерів + оплачені зірки */
   var ls; try { ls = window.localStorage; } catch (e) { return; }
   if (!ls) return;
   var parent = false;
@@ -83,7 +83,10 @@
      При відкритті сторінки беремо з сервера найсвіжіший знімок кожного ключа (з будь-якого пристрою дитини).
      - тут ключа немає (новий пристрій, очищений браузер) → беремо серверний;
      - зірки уроків української → зводимо: по кожному уроку найкраща з двох (зірки ніколи не зменшуються);
-     - математика (медалі, рівні) → тутешня, якщо є; серверна — лише на пристрій, де математики ще не було;
+     - математика (m3p50) → по кожній темі окремо: медаль переважає її відсутність; обидві з медаллю — свіжіша
+       за датою медалі (mt); без медалі в обох — де більше відповідей (n). Рекорди (best) — найкращий,
+       черга помилок і пріоритети — об'єднання; решта налаштувань — тутешні;
+     - оплачені зірки (skarb-paid) → по кожному уроку найбільше оплачене (щоб двічі не платити);
      - черга помилок і журнал подій → серверні, якщо тут з останнього надсилання нічого не змінилось, інакше тутешні.
      Якщо щось узято і відповідь прийшла швидко (до 4 с) — сторінка один раз перезавантажується, щоб тренажер це показав.
      Якщо відповідь запізнилась — нічого не пишемо (тренажер уже працює), зведемо при наступному відкритті. */
@@ -91,16 +94,54 @@
   function merge(k, mine, theirs) {
     try {
       if (/-v[0-9]+$/.test(k)) {             /* українська: {урок: зірки} → найкраща */
-        var a = JSON.parse(mine) || {}, b = JSON.parse(theirs) || {}, o = {}, x;
-        for (x in b) o[x] = b[x];
-        for (x in a) o[x] = (typeof a[x] === 'number' && typeof o[x] === 'number') ? Math.max(a[x], o[x]) : a[x];
-        return JSON.stringify(o);
+        var a = JSON.parse(mine) || {}, b = JSON.parse(theirs) || {}, ch = false, x;
+        for (x in b) {
+          if (!(x in a)) { a[x] = b[x]; ch = true; }
+          else if (typeof a[x] === 'number' && typeof b[x] === 'number' && b[x] > a[x]) { a[x] = b[x]; ch = true; }
+        }
+        return ch ? JSON.stringify(a) : mine;      /* без змін — рядок тутешній, щоб не перезавантажувати даремно */
       }
-      /* математика (m3p50): поки що лишається тутешня, якщо вона є. prog.ts — це час будь-якого збереження,
-         навіть просто відкриття сторінки, тож «новіша» могла б стерти медалі з іншого пристрою.
-         Зведення по темах — окремим кроком. */
+      if (k === 'm3p50') return mergeMath(mine, theirs);
+      if (k === 'skarb-paid') return mergePaid(mine, theirs);
     } catch (e) {}
     return mine;                              /* -errq, m3ev: тутешні */
+  }
+  /* Математика: зведення по темах. prog.ts не порівнюємо — він міняється при будь-якому збереженні, навіть від відкриття. */
+  function mergeMath(mine, theirs) {
+    var a = JSON.parse(mine) || {}, b = JSON.parse(theirs) || {}, ch = false, x;
+    var sa = a.st || (a.st = {}), sb = b.st || {};
+    for (x in sb) {
+      var p = sa[x], q = sb[x]; if (!q) continue;
+      var take = false;
+      if (!p) take = true;
+      else if (!!q.medal !== !!p.medal) take = !!q.medal;
+      else if (q.medal) take = (q.mt || 0) > (p.mt || 0);
+      else take = (q.n || 0) > (p.n || 0);
+      if (take && JSON.stringify(p) !== JSON.stringify(q)) { sa[x] = q; ch = true; }
+    }
+    var ba = a.best || (a.best = {}), bb = b.best || {};
+    for (x in bb) if (typeof bb[x] === 'number' && (ba[x] == null || bb[x] > ba[x])) { ba[x] = bb[x]; ch = true; }
+    var ea = a.errq || (a.errq = []), id = function (e) { return e.m + '|' + e.l + '|' + JSON.stringify(e.g); }, seen = {};
+    ea.forEach(function (e) { seen[id(e)] = 1; });
+    (b.errq || []).forEach(function (e) { if (e && !seen[id(e)]) { ea.push(e); seen[id(e)] = 1; ch = true; } });
+    if (b.prio) { var pa = a.prio || (a.prio = {}); for (x in b.prio) if (!(x in pa)) { pa[x] = b.prio[x]; ch = true; } }
+    if (!ch) return mine;
+    a.ts = Math.max(a.ts || 0, b.ts || 0);
+    return JSON.stringify(a);
+  }
+  /* Оплачені зірки української: {розділ/урок: {best, t3}, розділ/_import: час}. */
+  function mergePaid(mine, theirs) {
+    var a = JSON.parse(mine) || {}, b = JSON.parse(theirs) || {}, ch = false, x;
+    for (x in b) {
+      var p = a[x], q = b[x];
+      if (p == null) { a[x] = q; ch = true; }
+      else if (typeof q === 'number' && typeof p === 'number') { if (q > p) { a[x] = q; ch = true; } }
+      else if (q && typeof q === 'object' && p && typeof p === 'object') {
+        var bs = Math.max(p.best || 0, q.best || 0), t3 = Math.max(p.t3 || 0, q.t3 || 0);
+        if (bs !== (p.best || 0) || t3 !== (p.t3 || 0)) { a[x] = { best: bs, t3: t3 }; ch = true; }
+      }
+    }
+    return ch ? JSON.stringify(a) : mine;
   }
   function pull() {
     if (dead || typeof fetch !== 'function') { pulled = true; return; }
@@ -122,7 +163,7 @@
           if (loc != null && h(loc) === hs) { sent[k] = hs; return; }
           var val;
           if (loc == null) val = srv;
-          else if (/-v[0-9]+$/.test(k) || k === 'm3p50') val = merge(k, loc, srv);   /* зірки/медалі не губляться */
+          else if (/-v[0-9]+$/.test(k) || k === 'm3p50' || k === 'skarb-paid') val = merge(k, loc, srv);   /* зірки/медалі не губляться */
           else val = sent[k] === h(loc) ? srv : loc;                             /* -errq, m3ev */
           if (h(val) === h(loc || '')) return;
           if (val === srv) sent[k] = hs;                                          /* інакше зведене піде на сервер як зміна */
