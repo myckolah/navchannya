@@ -33,12 +33,12 @@ const getR = () => { try { return JSON.parse(localStorage.getItem(RK) || 'null')
 const setR = v => v ? localStorage.setItem(RK, JSON.stringify(v)) : localStorage.removeItem(RK);
 const fmt = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 
-/* Норма читання на сьогодні: повна норма хвилин = мала скриня (005_reading_norm.sql). */
+/* Норма читання на сьогодні: повна норма хвилин = reading.norm_coins монет (006_reading_norm_coins.sql). */
 let NORM = null;
 async function showNorm(){
   try { if (!NORM) NORM = await Skarb.rpc('reading_today', {}); } catch (e) { return; }
   const el = document.getElementById('norm'); if (!el || !NORM || !NORM.norm) return;
-  el.innerHTML = `<p style="margin:10px 0 0">🎯 Сьогодні норма: <b>${E(NORM.norm)} хв</b> = 🎁 мала скриня</p><p class="mut small" style="margin:4px 0 0">Дві норми — дві скрині. Менше за норму не рахується.</p>`;
+  el.innerHTML = `<p style="margin:10px 0 0">🎯 Сьогодні норма: <b>${E(NORM.norm)} хв</b> = <b>${E(NORM.price)} 🪙</b></p><p class="mut small" style="margin:4px 0 0">Дві норми — удвічі більше. Менше за норму не рахується.</p>`;
 }
 function view(){
   clearInterval(timerId);
