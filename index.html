@@ -82,8 +82,17 @@ async function load(){
   render(s);
 }
 
+/* Позначки «що вже вивчили в школі» (ставлять батьки; тренажери кладуть їх у localStorage при відкритті). */
+const SEC_KEY = {'Мова і мовлення':'mova-movlennya-v1','Звуки і букви':'zvuky-bukvy-v1','Лексичне значення слова':'leksychne-znachennya-v1','Будова слова':'budova-slova-v1','Частини мови. Іменник':'imennyk-v1','Прикметник':'prykmetnyk-v1','Числівник і займенник':'chyslivnyk-zaimennyk-v1','Дієслово':'diieslovo-v1','Службові слова. Вигук':'sluzhbovi-vyhuk-v1','Словосполучення і речення':'rechennia-v1','Текст':'tekst-v1'};
+function schoolMark(x){
+  let c = null; try { c = JSON.parse(localStorage.getItem('skarb-school') || 'null'); } catch (e) {}
+  if (!c) return '';
+  if (x.t === 'Математика' && c.math) { const n = Object.values(c.math).filter(v => v === 'soon').length; return n ? `<span class="small" style="display:block">🔜 скоро в школі: ${n} ${n===1?'тема':n<5?'теми':'тем'}</span>` : ''; }
+  const k = SEC_KEY[x.t], v = k && c.ukr ? c.ukr[k] : '';
+  return v === 'done' ? '<span class="small" style="display:block">🏫 вивчили в школі</span>' : v === 'soon' ? '<span class="small" style="display:block">🔜 скоро в школі</span>' : '';
+}
 function subjHtml(){
-  return `<h2>Предмети</h2><div class="grid subj">${SUBJECTS.map(x=>`<div class="card"><a href="${encodeURI(x.href)}"><span class="em">${x.em}</span><b style="display:block">${x.n?E(x.n)+(x.n.includes('.')?' ':'. '):''}${E(x.t)}</b>${x.p?`<span class="small mut" style="display:block">${E(x.p)}</span>`:''}</a></div>`).join('')}</div>`;
+  return `<h2>Предмети</h2><div class="grid subj">${SUBJECTS.map(x=>`<div class="card"><a href="${encodeURI(x.href)}"><span class="em">${x.em}</span><b style="display:block">${x.n?E(x.n)+(x.n.includes('.')?' ':'. '):''}${E(x.t)}</b>${x.p?`<span class="small mut" style="display:block">${E(x.p)}</span>`:''}${schoolMark(x)}</a></div>`).join('')}</div>`;
 }
 
 function render(s){

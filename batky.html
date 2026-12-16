@@ -65,12 +65,12 @@ function loginView(msg){
 }
 
 function shell(email){
-  const tabs = [['reading','📚 Читання'],['draws','🎁 Видача'],['toys','🧸 Каталог'],['devices','📱 Пристрої'],['rates','⚙️ Ставки'],['ledger','📒 Журнал'],['aschild','👀 Як дитина']];
+  const tabs = [['reading','📚 Читання'],['draws','🎁 Видача'],['toys','🧸 Каталог'],['devices','📱 Пристрої'],['rates','⚙️ Ставки'],['ledger','📒 Журнал'],['aschild','👀 Як дитина'],['schooltab','🏫 Школа']];
   app.innerHTML = `<div class="row" style="justify-content:space-between"><span class="mut small">${E(email)}</span><button class="btn sec small" id="out">Вийти</button></div>
     <div class="tabs">${tabs.map(([k,t])=>`<button data-k="${k}" class="${k===TAB?'on':''}">${t}</button>`).join('')}</div><div id="tab"></div>`;
   document.getElementById('out').onclick = async()=>{await sb.auth.signOut(); start();};
   app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{TAB=b.dataset.k; RETRIED=false; shell(email);});
-  ({reading, draws, toys, devices, rates, ledger, aschild})[TAB]();
+  ({reading, draws, toys, devices, rates, ledger, aschild, schooltab})[TAB]();
 }
 const tab = () => document.getElementById('tab');
 /* Якщо запит пішов без входу (сесія в браузері застаріла) — оновлюємо сесію один раз, інакше просимо увійти знову. */
@@ -260,9 +260,39 @@ async function aschild(){
     for (const r of rows) if (!(r.key in keys)) { keys[r.key] = r.data; }
     const [, href, k0] = TRAINERS[+b.dataset.go];
     const own = rows.find(r => r.key === k0[0]); at = own ? own.updated_at : null;
+    try { const { data: sr } = await sb.from('school').select('subj,item,status'); keys['skarb-school'] = JSON.stringify(schoolObj(sr || [])); } catch (e) {}
     try { localStorage.setItem('skarb-pv', JSON.stringify({ at, keys })); }
     catch (e) { b.disabled = false; gm.textContent = 'Браузер не дав зберегти копію прогресу: ' + e.message; return; }
     location.href = encodeURI(href) + '?batky=1';
+  });
+}
+
+/* ---------- 🏫 Школа: що вже вивчили в школі (позначки батьків → тренажери дитини при наступному відкритті) ---------- */
+function schoolObj(rows){ const o = {math:null, ukr:null};
+  rows.forEach(r => { if (r.item === '*') { o[r.subj] = o[r.subj] || {}; } });
+  rows.forEach(r => { if (r.item !== '*' && o[r.subj]) o[r.subj][r.item] = r.status; });
+  return o; }
+async function schooltab(){
+  const { data, error } = await sb.from('school').select('subj,item,status');
+  if (error) { errView(error); return; }
+  const cur = {math:{}, ukr:{}}, set = {math:false, ukr:false};
+  data.forEach(r => { if (r.item === '*') set[r.subj] = true; else cur[r.subj][r.item] = r.status; });
+  const LBL = [['','ще ні'],['soon','🔜 скоро'],['done','🏫 вивчено']];
+  const row = (sj, id, label) => { const v = cur[sj][id] || '';
+    return `<div class="row" style="justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #eee;flex-wrap:wrap"><span>${E(label)}</span><span class="row" style="gap:6px">${LBL.map(([k,l])=>`<button class="btn small ${v===k?'':'sec'}" data-sj="${sj}" data-id="${E(id)}" data-k="${k}">${l}</button>`).join('')}</span></div>`; };
+  const M = (window.SKARB_NAMES && window.SKARB_NAMES.math) || {};
+  const notSet = `<p class="small mut">Ще не задавали — тренажер на пристроях дитини поки що використовує свої старі позначки. Перша ваша позначка стане головною для всіх пристроїв.</p>`;
+  tab().innerHTML = `<div class="card"><b>Що вже вивчили в школі</b><p class="small mut" style="margin:6px 0 0">Тренажери дитини беруть ці позначки при наступному відкритті (з інтернетом). <b>🏫 вивчено</b> — математика: тема йде в «Тренування дня» на повторення; українська: у розділі видно, що його вже пройшли в школі. <b>🔜 скоро</b> — математика: «Тренування дня» дає прості завдання для підготовки; українська: «можна підготуватися». <b>ще ні</b> — без позначки.</p></div>`
+    + `<div class="card"><b>🔢 Математика</b>${set.math ? '' : notSet}${Object.keys(M).map(id => row('math', id, (M[id].em||'') + ' ' + M[id].t)).join('')}</div>`
+    + `<div class="card"><b>📝 Українська мова — розділи</b>${set.ukr ? '' : notSet}${TRAINERS.slice(1).map(([t, , keys]) => row('ukr', keys[0], t)).join('')}</div><div class="small mut" id="scm"></div>`;
+  tab().querySelectorAll('[data-sj]').forEach(b => b.onclick = async () => {
+    const sj = b.dataset.sj, id = b.dataset.id, k = b.dataset.k, m = document.getElementById('scm');
+    tab().querySelectorAll('[data-sj]').forEach(x => x.disabled = true);
+    let r = await sb.from('school').upsert({subj: sj, item: '*', status: 'set', updated_at: new Date().toISOString()});
+    if (!r.error) r = k ? await sb.from('school').upsert({subj: sj, item: id, status: k, updated_at: new Date().toISOString()})
+                        : await sb.from('school').delete().eq('subj', sj).eq('item', id);
+    if (r.error) { m.textContent = 'Не збереглось: ' + r.error.message; tab().querySelectorAll('[data-sj]').forEach(x => x.disabled = false); return; }
+    const y = window.scrollY; await schooltab(); window.scrollTo(0, y);
   });
 }
 

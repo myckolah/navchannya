@@ -6,7 +6,7 @@
      ні монет, ні зірок, ні медалей дитині не додається. Закрили вкладку — копія зникла. */
 (function () {
   var URL_ = 'https://dpqhimgevgugylzyetro.supabase.co', KEY = 'sb_publishable_7EkJF6pQXSUJOMivVo2FjQ_mp8IMVjA';
-  var RX = /^(m3p50|m3ev|skarb-paid|[a-z0-9-]{1,30}-v[0-9]+(-errq)?)$/;   /* ключі прогресу тренажерів + оплачені зірки */
+  var RX = /^(m3p50|m3ev|skarb-paid|[a-z0-9-]{1,30}-v[0-9]+(-errq|-age)?)$/;   /* ключі прогресу тренажерів (зірки, черга помилок, вік зірок) + оплачені зірки */
   var ls; try { ls = window.localStorage; } catch (e) { return; }
   if (!ls) return;
   var parent = false;
@@ -15,7 +15,7 @@
   if (parent) {
     var snap = {}; try { snap = JSON.parse(ls.getItem('skarb-pv') || '{}') || {}; } catch (e) { snap = {}; }
     var mem = {}, k0 = snap.keys || {};
-    for (var k in k0) if (Object.prototype.hasOwnProperty.call(k0, k) && RX.test(k)) mem[k] = String(k0[k]);
+    for (var k in k0) if (Object.prototype.hasOwnProperty.call(k0, k) && (RX.test(k) || k === 'skarb-school')) mem[k] = String(k0[k]);   /* skarb-school — позначки школи для показу */
     var P = Storage.prototype, gI = P.getItem, sI = P.setItem, rI = P.removeItem, cl = P.clear;
     P.getItem = function (k) { if (this !== ls) return gI.apply(this, arguments); k = String(k); return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; };
     P.setItem = function (k, v) { if (this !== ls) return sI.apply(this, arguments); mem[String(k)] = String(v); };
@@ -86,7 +86,9 @@
      - математика (m3p50) → по кожній темі окремо: медаль переважає її відсутність; обидві з медаллю — свіжіша
        за датою медалі (mt); без медалі в обох — де більше відповідей (n). Рекорди (best) — найкращий,
        черга помилок і пріоритети — об'єднання; решта налаштувань — тутешні;
-     - оплачені зірки (skarb-paid) → по кожному уроку найбільше оплачене (щоб двічі не платити);
+     - зірки української разом із їхнім віком (-age) → по уроку після старіння: більше зірок, за рівних — пізніше підтвердження;
+     - оплачені зірки (skarb-paid) → по кожному уроку запис із новішою подією (спад dec / ★★★ t3 / оплата ti), m3 — «або»;
+     - позначки школи (load_school) → у localStorage['skarb-school'], зміна теж дає одне перезавантаження;
      - черга помилок і журнал подій → серверні, якщо тут з останнього надсилання нічого не змінилось, інакше тутешні.
      Якщо щось узято і відповідь прийшла швидко (до 4 с) — сторінка один раз перезавантажується, щоб тренажер це показав.
      Якщо відповідь запізнилась — нічого не пишемо (тренажер уже працює), зведемо при наступному відкритті. */
@@ -137,44 +139,136 @@
       if (p == null) { a[x] = q; ch = true; }
       else if (typeof q === 'number' && typeof p === 'number') { if (q > p) { a[x] = q; ch = true; } }
       else if (q && typeof q === 'object' && p && typeof p === 'object') {
-        var bs = Math.max(p.best || 0, q.best || 0), t3 = Math.max(p.t3 || 0, q.t3 || 0);
-        if (bs !== (p.best || 0) || t3 !== (p.t3 || 0)) { a[x] = { best: bs, t3: t3 }; ch = true; }
+        /* Урок: перемагає запис із новішою подією (спад зірки dec, перші ★★★ t3, оплата improve ti);
+           за рівних — більший best. Так спад best після згасання зірки не «відкочується» старою копією. */
+        var tp = Math.max(p.dec || 0, p.t3 || 0, p.ti || 0), tq = Math.max(q.dec || 0, q.t3 || 0, q.ti || 0);
+        var w = tq > tp ? q : tp > tq ? p : ((q.best || 0) > (p.best || 0) ? q : p);
+        var o = {}; for (var y in w) o[y] = w[y];
+        if (p.m3 || q.m3) o.m3 = true;
+        o.t3 = Math.max(p.t3 || 0, q.t3 || 0) || o.t3;
+        if (JSON.stringify(o) !== JSON.stringify(p)) { a[x] = o; ch = true; }
       }
     }
     return ch ? JSON.stringify(a) : mine;
   }
+  /* Українська: зірки (<розділ>-v1) і їхній вік (<розділ>-v1-age) зводяться разом, по кожному уроку.
+     Спершу обидві сторони «старіють» за правилом тренажера (кожні 42 дні без повтору — мінус зірка),
+     потім перемагає більше зірок; за рівних — пізніше підтвердження. Тож стара копія з іншого пристрою
+     не воскрешає зірки, що вже згасли, і не скидає годинник. */
+  var GONE = 42 * 864e5;
+  function effSA(s, t, now, guess) {
+    s = +s || 0; if (!s) return [0, null];
+    if (!t || guess) return [s, null];            /* вік невідомий (стара версія або «зараз» за замовчуванням) — без дати */
+    var k = Math.max(0, Math.floor((now - t) / GONE)); s = Math.max(0, s - k);
+    return s ? [s, t + k * GONE] : [0, null];
+  }
+  function sameObj(a, b) { var x; for (x in a) if (JSON.stringify(a[x]) !== JSON.stringify(b[x])) return false; for (x in b) if (!(x in a)) return false; return true; }
+  /* Дати зірок, яким тренажер поставив «зараз» (AGE._g) або яких немає: беремо з історії подій на сервері (lesson_ages).
+     Наявні справжні дати не чіпаємо. */
+  function fillAges(ages) {
+    var ch = false;
+    for (var i = 0; i < ls.length; i++) {
+      var k = ls.key(i); if (!k || !/-v[0-9]+$/.test(k)) continue;
+      var srv = ages[k]; if (!srv) continue;
+      var st = {}, ag = {}; try { st = JSON.parse(ls.getItem(k) || '{}') || {}; ag = JSON.parse(ls.getItem(k + '-age') || '{}') || {}; } catch (e) { continue; }
+      var g = ag._g || {}, c = false;
+      for (var x in st) {
+        if (!(+st[x] > 0) || !srv[x]) continue;
+        if (!ag[x] || g[x]) { ag[x] = +srv[x]; delete g[x]; c = true; }
+      }
+      if (c) { if (Object.keys(g).length) ag._g = g; else delete ag._g; try { ls.setItem(k + '-age', JSON.stringify(ag)); ch = true; } catch (e) {} }
+    }
+    return ch;
+  }
+  function mergeSA(locS, locA, srvS, srvA) {
+    var a = {}, aa = {}, b = {}, bb = {}, now = Date.now(), x;
+    try { a = JSON.parse(locS || '{}') || {}; } catch (e) {} try { aa = JSON.parse(locA || '{}') || {}; } catch (e) {}
+    try { b = JSON.parse(srvS || '{}') || {}; } catch (e) {} try { bb = JSON.parse(srvA || '{}') || {}; } catch (e) {}
+    var oS = {}, oA = {}, keys = {};
+    for (x in a) keys[x] = 1; for (x in b) keys[x] = 1;
+    var ga = aa._g || {}, gb = bb._g || {}, og = {};
+    for (x in keys) {
+      var ea = effSA(a[x], aa[x], now, ga[x]), eb = effSA(b[x], bb[x], now, gb[x]);
+      var srvWins = eb[0] > ea[0] || (eb[0] === ea[0] && eb[0] > 0 && (eb[1] || -1) > (ea[1] || -1));
+      var w = srvWins ? eb : ea;
+      if (w[0]) {
+        oS[x] = w[0];
+        if (w[1]) oA[x] = w[1];
+        else { var g0 = srvWins ? bb : aa, gg = srvWins ? gb : ga; if (g0[x]) { oA[x] = g0[x]; if (gg[x]) og[x] = 1; } }   /* дата невідома — лишаємо «здогадку» з позначкою */
+      }
+    }
+    if (Object.keys(og).length) oA._g = og;
+    if (aa._g && !oA._g && !Object.keys(aa._g).length) oA._g = aa._g;
+    return [sameObj(oS, a) ? locS : JSON.stringify(oS), sameObj(oA, aa) ? locA : JSON.stringify(oA)];
+  }
+  function maxAge(mine, theirs) {
+    var a = {}, b = {}, ch = false, x; try { a = JSON.parse(mine) || {}; b = JSON.parse(theirs) || {}; } catch (e) { return mine; }
+    for (x in b) if (typeof b[x] === 'number' && !(a[x] >= b[x])) { a[x] = b[x]; ch = true; }
+    return ch ? JSON.stringify(a) : mine;
+  }
+  /* «Що вже вивчили в школі»: позначки батьків із сервера → localStorage['skarb-school'] = {math, ukr, at}.
+     null для предмета = батьки ще не задавали; тоді тренажер лишає свої старі позначки. */
+  function schoolOf(x) { try { var o = JSON.parse(x || 'null'); return o ? JSON.stringify({ math: o.math || null, ukr: o.ukr || null }) : null; } catch (e) { return null; } }
   function pull() {
     if (dead || typeof fetch !== 'function') { pulled = true; return; }
-    fetch(URL_ + '/rest/v1/rpc/load_progress', { method: 'POST',
-      headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_token: tok }) })
-      .then(function (r) {
-        if (r.status === 401 || r.status === 403) { dead = true; return null; }
-        return r.ok ? r.json() : null;
-      })
-      .then(function (rows) {
+    var rpc = function (name) {
+      return fetch(URL_ + '/rest/v1/rpc/' + name, { method: 'POST',
+        headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_token: tok }) })
+        .then(function (r) {
+          if (r.status === 401 || r.status === 403) { dead = true; return null; }
+          return r.ok ? r.json() : null;
+        }, function () { return null; });
+    };
+    Promise.all([rpc('load_progress'), rpc('load_school'), rpc('lesson_ages')])
+      .then(function (res) {
+        var rows = res[0], sch = res[1], ages = res[2];
         pulled = true;
-        if (!rows || !rows.length) return;
-        if (Date.now() - t0 > 4000) return;   /* запізно — не заважаємо тренажеру */
-        var sent = {}; try { sent = JSON.parse(ls.getItem(SENT) || '{}') || {}; } catch (e) { sent = {}; }
+        var late = Date.now() - t0 > 4000;      /* запізно — прогрес і перезавантаження не чіпаємо, щоб не заважати тренажеру */
         var touched = false;
+        if (sch && typeof sch === 'object') {
+          var nv = JSON.stringify({ math: sch.math || null, ukr: sch.ukr || null });
+          if (schoolOf(ls.getItem('skarb-school')) !== nv) {
+            try { ls.setItem('skarb-school', JSON.stringify({ math: sch.math || null, ukr: sch.ukr || null, at: Date.now() })); if (!late) touched = true; } catch (e) {}
+          }
+        }
+        var guard = 'skarb-pv-reload';
+        var reload = function () {
+          if (!touched) return;
+          var last = 0; try { last = +sessionStorage.getItem(guard) || 0; } catch (e) {}
+          if (Date.now() - last > 30000) { try { sessionStorage.setItem(guard, String(Date.now())); } catch (e) {} location.reload(); }
+        };
+        if (late) return reload();
+        if (!rows || !rows.length) { if (ages && typeof ages === 'object' && fillAges(ages)) touched = true; return reload(); }
+        var sent = {}; try { sent = JSON.parse(ls.getItem(SENT) || '{}') || {}; } catch (e) { sent = {}; }
+        var srvMap = {}; rows.forEach(function (r) { if (r && r.key) srvMap[r.key] = r.data; });
+        var put = function (k, val, srv) {
+          var loc = ls.getItem(k);
+          if (val == null || val === loc) { if (srv != null && loc != null && h(loc) === h(srv)) sent[k] = h(srv); return; }
+          if (val === srv) sent[k] = h(srv);
+          try { ls.setItem(k, val); touched = true; } catch (e) {}
+        };
         rows.forEach(function (row) {
           var k = row.key, srv = row.data; if (!RX.test(k) || srv == null) return;
+          if (/-v[0-9]+-age$/.test(k) && srvMap[k.slice(0, -4)] != null) return;      /* зводиться разом із зірками */
+          if (/-v[0-9]+$/.test(k)) {
+            var ka = k + '-age', r2 = mergeSA(ls.getItem(k), ls.getItem(ka), srv, srvMap[ka]);
+            put(k, r2[0], srv); if (srvMap[ka] != null || r2[1] != null) put(ka, r2[1], srvMap[ka]);
+            return;
+          }
+          if (/-v[0-9]+-age$/.test(k)) { var la = ls.getItem(k); put(k, la == null ? srv : maxAge(la, srv), srv); return; }
           var loc = ls.getItem(k), hs = h(srv);
           if (loc != null && h(loc) === hs) { sent[k] = hs; return; }
           var val;
           if (loc == null) val = srv;
-          else if (/-v[0-9]+$/.test(k) || k === 'm3p50' || k === 'skarb-paid') val = merge(k, loc, srv);   /* зірки/медалі не губляться */
+          else if (k === 'm3p50' || k === 'skarb-paid') val = merge(k, loc, srv);   /* зірки/медалі не губляться */
           else val = sent[k] === h(loc) ? srv : loc;                             /* -errq, m3ev */
           if (h(val) === h(loc || '')) return;
           if (val === srv) sent[k] = hs;                                          /* інакше зведене піде на сервер як зміна */
           try { ls.setItem(k, val); touched = true; } catch (e) {}
         });
         try { ls.setItem(SENT, JSON.stringify(sent)); } catch (e) {}
-        var guard = 'skarb-pv-reload';
-        if (touched) {
-          var last = 0; try { last = +sessionStorage.getItem(guard) || 0; } catch (e) {}
-          if (Date.now() - last > 30000) { try { sessionStorage.setItem(guard, String(Date.now())); } catch (e) {} location.reload(); }
-        }
+        if (ages && typeof ages === 'object' && fillAges(ages)) touched = true;
+        reload();
       })
       .catch(function () { pulled = true; });
   }
