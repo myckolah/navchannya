@@ -65,12 +65,12 @@ function loginView(msg){
 }
 
 function shell(email){
-  const tabs = [['reading','📚 Читання'],['draws','🎁 Видача'],['toys','🧸 Каталог'],['devices','📱 Пристрої'],['rates','⚙️ Ставки'],['ledger','📒 Журнал']];
+  const tabs = [['reading','📚 Читання'],['draws','🎁 Видача'],['toys','🧸 Каталог'],['devices','📱 Пристрої'],['rates','⚙️ Ставки'],['ledger','📒 Журнал'],['aschild','👀 Як дитина']];
   app.innerHTML = `<div class="row" style="justify-content:space-between"><span class="mut small">${E(email)}</span><button class="btn sec small" id="out">Вийти</button></div>
     <div class="tabs">${tabs.map(([k,t])=>`<button data-k="${k}" class="${k===TAB?'on':''}">${t}</button>`).join('')}</div><div id="tab"></div>`;
   document.getElementById('out').onclick = async()=>{await sb.auth.signOut(); start();};
   app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{TAB=b.dataset.k; RETRIED=false; shell(email);});
-  ({reading, draws, toys, devices, rates, ledger})[TAB]();
+  ({reading, draws, toys, devices, rates, ledger, aschild})[TAB]();
 }
 const tab = () => document.getElementById('tab');
 /* Якщо запит пішов без входу (сесія в браузері застаріла) — оновлюємо сесію один раз, інакше просимо увійти знову. */
@@ -227,6 +227,43 @@ async function rates(){
     for (const i of tab().querySelectorAll('[data-key]')) { const { error } = await sb.from('rates').update({value: Number(i.value)}).eq('key', i.dataset.key); if (error) err = error; }
     for (const i of tab().querySelectorAll('[data-tier]')) { const { error } = await sb.from('tiers').update({price: parseInt(i.value,10)}).eq('tier', i.dataset.tier); if (error) err = error; }
     document.getElementById('sm').textContent = err ? ('Помилка: ' + err.message) : 'Збережено ✓'; };
+}
+
+/* ---------- 👀 Як дитина: пройти тренажер на копії прогресу дитини (progress.js, ?batky=1) ---------- */
+const TRAINERS = [
+  ['🔢 Математика','Математика 3 клас — тренажер.html',['m3p50']],
+  ['🗣️ 1. Мова і мовлення','Мова і мовлення — інтерактивне навчання (3 клас).html',['mova-movlennya-v1']],
+  ['🔤 2. Звуки і букви','Звуки і букви — інтерактивне навчання (3 клас).html',['zvuky-bukvy-v1']],
+  ['📖 3. Лексичне значення слова','Лексичне значення слова — інтерактивне навчання (3 клас).html',['leksychne-znachennya-v1']],
+  ['🧱 4. Будова слова','Будова слова — інтерактивне навчання (3 клас).html',['budova-slova-v1']],
+  ['🏷️ 5.1 Частини мови. Іменник','Іменник — інтерактивне навчання (3 клас).html',['imennyk-v1']],
+  ['🎨 5.2 Прикметник','Прикметник — інтерактивне навчання (3 клас).html',['prykmetnyk-v1']],
+  ['🔟 5.3 Числівник і займенник','Числівник і займенник — інтерактивне навчання (3 клас).html',['chyslivnyk-zaimennyk-v1']],
+  ['🏃 5.4 Дієслово','Дієслово — інтерактивне навчання (3 клас).html',['diieslovo-v1']],
+  ['🔗 5.5 Службові слова. Вигук','Службові частини мови і вигук — інтерактивне навчання (3 клас).html',['sluzhbovi-vyhuk-v1']],
+  ['📝 6. Словосполучення і речення','Словосполучення і речення — інтерактивне навчання (3 клас).html',['rechennia-v1']],
+  ['📄 7. Текст','Текст — інтерактивне навчання (3 клас).html',['tekst-v1']]
+];
+async function aschild(){
+  const { data, error } = await sb.from('progress').select('device_id,key,updated_at,devices(name)').order('updated_at', {ascending:false});
+  if (error) { errView(error); return; }
+  const last = {}; for (const r of data) if (!last[r.key]) last[r.key] = r;   /* найсвіжіший знімок кожного ключа */
+  const fmt = t => new Date(t).toLocaleString('uk-UA', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'});
+  tab().innerHTML = `<div class="card"><b>Пройти тренажер як дитина</b><p class="small mut" style="margin:6px 0 0">Відкривається тренажер із прогресом дитини: зірки, медалі, черга помилок. Ваші відповіді живуть лише у вкладці — дитині не додаються ні монети, ні зірки, ні медалі. Прогрес надходить із пристрою дитини, коли вона відкриває тренажер.</p></div>`
+    + `<div class="card list">${TRAINERS.map(([t,href,keys],i)=>{ const r = last[keys[0]];
+        return `<div class="row" style="justify-content:space-between;gap:8px;padding:6px 0"><div><b>${E(t)}</b><div class="small mut">${r ? 'прогрес на ' + fmt(r.updated_at) + (r.devices && r.devices.name ? ' · ' + E(r.devices.name) : '') : 'прогресу з пристрою дитини ще немає'}</div></div><button class="btn small" data-go="${i}">Пройти</button></div>`; }).join('')}</div><div class="small mut" id="gm"></div>`;
+  tab().querySelectorAll('[data-go]').forEach(b=>b.onclick=async()=>{
+    const gm = document.getElementById('gm'); b.disabled = true; gm.textContent = 'Завантажую прогрес дитини…';
+    const { data: rows, error: e2 } = await sb.from('progress').select('device_id,key,data,updated_at').order('updated_at', {ascending:false});
+    if (e2) { b.disabled = false; gm.textContent = 'Помилка: ' + e2.message; return; }
+    const keys = {}; let at = null;
+    for (const r of rows) if (!(r.key in keys)) { keys[r.key] = r.data; }
+    const [, href, k0] = TRAINERS[+b.dataset.go];
+    const own = rows.find(r => r.key === k0[0]); at = own ? own.updated_at : null;
+    try { localStorage.setItem('skarb-pv', JSON.stringify({ at, keys })); }
+    catch (e) { b.disabled = false; gm.textContent = 'Браузер не дав зберегти копію прогресу: ' + e.message; return; }
+    location.href = encodeURI(href) + '?batky=1';
+  });
 }
 
 /* ---------- Журнал ---------- */

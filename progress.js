@@ -1,0 +1,86 @@
+/* progress.js — спільний для тренажерів на сайті (підключається першим скриптом у <head>).
+   Дитина (пристрій прив'язано до скарбнички, є 'skarb-token'): раз на 20 с і при згортанні сторінки
+     надсилає на сервер знімок свого прогресу (ключі тренажерів у localStorage) — save_progress.
+   Батьки (адреса з ?batky=1, відкривається з batky.html → «Пройти як дитина»): тренажер працює на КОПІЇ
+     прогресу дитини в пам'яті вкладки. Нічого не пишеться в сховище браузера, нічого не йде на сервер:
+     ні монет, ні зірок, ні медалей дитині не додається. Закрили вкладку — копія зникла. */
+(function () {
+  var URL_ = 'https://dpqhimgevgugylzyetro.supabase.co', KEY = 'sb_publishable_7EkJF6pQXSUJOMivVo2FjQ_mp8IMVjA';
+  var RX = /^(m3p50|m3ev|[a-z0-9-]{1,30}-v[0-9]+(-errq)?)$/;   /* ключі прогресу тренажерів */
+  var ls; try { ls = window.localStorage; } catch (e) { return; }
+  if (!ls) return;
+  var parent = false;
+  try { parent = new URLSearchParams(location.search).get('batky') === '1'; } catch (e) {}
+
+  if (parent) {
+    var snap = {}; try { snap = JSON.parse(ls.getItem('skarb-pv') || '{}') || {}; } catch (e) { snap = {}; }
+    var mem = {}, k0 = snap.keys || {};
+    for (var k in k0) if (Object.prototype.hasOwnProperty.call(k0, k) && RX.test(k)) mem[k] = String(k0[k]);
+    var P = Storage.prototype, gI = P.getItem, sI = P.setItem, rI = P.removeItem, cl = P.clear;
+    P.getItem = function (k) { if (this !== ls) return gI.apply(this, arguments); k = String(k); return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; };
+    P.setItem = function (k, v) { if (this !== ls) return sI.apply(this, arguments); mem[String(k)] = String(v); };
+    P.removeItem = function (k) { if (this !== ls) return rI.apply(this, arguments); delete mem[String(k)]; };
+    P.clear = function () { if (this !== ls) return cl.apply(this, arguments); mem = {}; };
+    /* Друга лінія захисту: жодних викликів сервера скарбнички з цієї вкладки. */
+    if (window.fetch) { var f0 = window.fetch; window.fetch = function (u) { if (String((u && u.url) || u).indexOf('/rpc/') >= 0) return Promise.reject(new Error('режим батьків')); return f0.apply(this, arguments); }; }
+    window.SKARB_PARENT_VIEW = true;
+    var two = function (n) { return (n < 10 ? '0' : '') + n; };
+    var when = '';
+    if (snap.at) { var d = new Date(snap.at); if (!isNaN(d)) when = two(d.getDate()) + '.' + two(d.getMonth() + 1) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes()); }
+    var bar = function () {
+      if (document.getElementById('pv-bar')) return;
+      var b = document.createElement('div'); b.id = 'pv-bar';
+      b.style.cssText = 'position:sticky;top:0;z-index:9999;background:#3b2f7a;color:#fff;font:600 14px/1.35 system-ui,sans-serif;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap';
+      var t = document.createElement('span'); t.style.flex = '1';
+      t.textContent = '👀 Режим батьків · ' + (Object.keys(mem).length ? 'прогрес дитини' + (when ? ' станом на ' + when : '') : 'прогрес дитини ще не надходив — показано порожній') + ' · ваші відповіді ніде не зберігаються й монет не дають';
+      var a = document.createElement('a'); a.href = 'batky.html'; a.textContent = '✕ Вийти'; a.style.cssText = 'color:#fff;text-decoration:underline;white-space:nowrap';
+      b.appendChild(t); b.appendChild(a); document.body.insertBefore(b, document.body.firstChild);
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bar); else bar();
+    /* Переходи між тренажерами лишаються в режимі батьків; меню дитини → батьківська панель. */
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null; if (!a) return;
+      var u; try { u = new URL(a.getAttribute('href'), location.href); } catch (x) { return; }
+      if (u.origin !== location.origin || !/\.html$/.test(u.pathname)) return;
+      var file = decodeURIComponent(u.pathname.split('/').pop());
+      if (file === 'batky.html') return;
+      if (file === 'index.html') { a.href = 'batky.html'; return; }
+      u.searchParams.set('batky', '1'); a.href = u.href;
+    }, true);
+    return;
+  }
+
+  /* ---------- Дитина: знімки прогресу на сервер ---------- */
+  var tok = null; try { tok = ls.getItem('skarb-token'); } catch (e) {}
+  if (!tok || typeof fetch !== 'function') return;
+  var SENT = 'skarb-pv-sent', busy = false, dead = false;
+  var h = function (s) { var x = 5381; for (var i = 0; i < s.length; i++) x = ((x << 5) + x + s.charCodeAt(i)) | 0; return s.length + ':' + x; };
+  function changed() {
+    var sent = {}; try { sent = JSON.parse(ls.getItem(SENT) || '{}') || {}; } catch (e) { sent = {}; }
+    var items = {}, sig = {}, n = 0;
+    for (var i = 0; i < ls.length; i++) {
+      var k = ls.key(i); if (!k || !RX.test(k)) continue;
+      var v = ls.getItem(k); if (v == null || v.length > 1000000) continue;
+      var s = h(v); if (sent[k] === s) continue;
+      if (n < 30) { items[k] = v; sig[k] = s; n++; }
+    }
+    return { items: items, sig: sig, n: n, sent: sent };
+  }
+  function send(keep) {
+    if (busy || dead || (navigator && navigator.onLine === false)) return;
+    var c = changed(); if (!c.n) return;
+    var body = JSON.stringify({ p_token: tok, p_items: c.items });
+    busy = true;
+    fetch(URL_ + '/rest/v1/rpc/save_progress', { method: 'POST', keepalive: !!keep && body.length < 60000,
+      headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: body })
+      .then(function (r) {
+        busy = false;
+        if (r.ok) { for (var k in c.sig) c.sent[k] = c.sig[k]; try { ls.setItem(SENT, JSON.stringify(c.sent)); } catch (e) {} }
+        else if (r.status === 401 || r.status === 403) dead = true;
+      }, function () { busy = false; });
+  }
+  setTimeout(send, 3000);
+  setInterval(send, 20000);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') send(true); });
+  window.addEventListener('pagehide', function () { send(true); });
+})();
