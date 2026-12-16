@@ -30,6 +30,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px so
 <script src="supabase.js"></script>
 <script src="qrcode.js"></script>
 <script src="skarb.js"></script>
+<script src="names.js"></script>
 <script>
 const sb = window.supabase.createClient(SKARB.url, SKARB.key);
 const app = document.getElementById('app'), E = Skarb.esc;
@@ -176,6 +177,67 @@ async function rates(){
 }
 
 /* ---------- Журнал ---------- */
+/* ---------- Журнал: які уроки й коли (події з тренажерів + читання) ---------- */
+const NAMES = window.SKARB_NAMES || {math:{}, ukr:{}, lv:{}};
+const hm = t => new Date(t).toLocaleTimeString('uk-UA', {hour:'2-digit', minute:'2-digit'});
+const dur = ms => { const s = Math.round((ms||0)/1000); return s >= 60 ? Math.floor(s/60) + ' хв' + (s%60 ? ' ' + s%60 + ' с' : '') : s + ' с'; };
+const span = (a, b) => hm(a) === hm(b) ? hm(a) : hm(a) + '–' + hm(b);
+const RST = {pending:'чекає перевірки', approved:'зараховано', partial:'частково', retry:'хай доповнить', rejected:'не зараховано', auto:'автозарахування'};
+async function fetchAll(q){ const out = []; for (let i = 0; i < 20; i++) { const { data, error } = await q().range(i*1000, i*1000+999); if (error) throw error; out.push(...(data||[])); if (!data || data.length < 1000) break; } return out; }
+function secName(k){ const s = NAMES.ukr[k] || {}; return (s.n ? s.n + (String(s.n).includes('.') ? ' ' : '. ') : '') + (s.t || k || ''); }
+function lessonName(k, l){ const s = NAMES.ukr[k] || {}; return (s.l && s.l[l]) || l || ''; }
+function activityRows(ev, rd){
+  const groups = {};   // ключ: день|предмет|тема|рівень або день|ukr|розділ|урок
+  const G = (k, init) => groups[k] || (groups[k] = Object.assign({t0:null, t1:null, c:0, n:{}}, init));
+  for (const e of ev) {
+    const p = e.payload || {}; let g;
+    if (e.subj === 'math') g = e.type === 'daily' ? G(e.day+'|math|daily', {day:e.day, kind:'mdaily'}) : G(e.day+'|math|'+(p.m||'?')+'|'+(p.l||''), {day:e.day, kind:'math', m:p.m, l:p.l});
+    else if (e.subj === 'ukr') g = (e.type === 'session' || e.type === 'repeat_done') ? G(e.day+'|ukr|'+p.sec+'|~rep', {day:e.day, kind:'urep', sec:p.sec})
+                                 : e.type === 'daily' ? G(e.day+'|ukr|daily', {day:e.day, kind:'udaily'}) : G(e.day+'|ukr|'+p.sec+'|'+(p.lesson||''), {day:e.day, kind:'ukr', sec:p.sec, lesson:p.lesson});
+    else g = G(e.day+'|'+e.subj+'|'+e.type, {day:e.day, kind:'other', subj:e.subj, type:e.type});
+    if (!g.t0 || e.t < g.t0) g.t0 = e.t; if (!g.t1 || e.t > g.t1) g.t1 = e.t;
+    g.c += Number(e.coins) || 0; g.n[e.type] = (g.n[e.type]||0) + 1;
+    if (e.type === 'lesson' && p.ms) { const st = new Date(new Date(e.t).getTime() - p.ms).toISOString(); if (st < g.t0) g.t0 = st; }
+    if (e.type === 'lesson') { g.stars = Math.max(g.stars||0, p.stars||0); g.tasks = (g.tasks||0) + (p.n||0); g.mist = (g.mist||0) + (p.mistakes||0); g.ms = (g.ms||0) + (p.ms||0); }
+    if (e.type === 'repeat_done') { g.rok = (g.rok||0) + (p.fixed ?? p.ok ?? 0); g.rn = (g.rn||0) + (p.n||0); }
+  }
+  const rows = Object.values(groups).map(g => {
+    let txt = '';
+    if (g.kind === 'math') { const m = NAMES.math[g.m] || {}; const bits = [];
+      if (g.n.step) bits.push(g.n.step + ' правильно з першої спроби');
+      if (g.n.medal) bits.push('медалей: ' + g.n.medal);
+      if (g.n.fix) bits.push('виправлено помилок: ' + g.n.fix);
+      for (const [k, v] of Object.entries(g.n)) if (!['step','medal','fix'].includes(k)) bits.push(k + ': ' + v);
+      txt = `🔢 <b>${E((m.em ? m.em + ' ' : '') + (m.t || g.m || '?'))}</b> <span class="mut">${E(NAMES.lv[g.l] || g.l || '')}</span><br><span class="small">${E(bits.join(', '))}</span>`; }
+    else if (g.kind === 'ukr') { const bits = [];
+      if (g.n.lesson) bits.push((g.n.lesson > 1 ? g.n.lesson + ' спроби, ' : '') + (g.stars ? '⭐'.repeat(g.stars) : 'без зірок') + ', вправ: ' + g.tasks + ', помилок: ' + g.mist + (g.ms ? ', ' + dur(g.ms) : ''));
+      if (g.n.fix) bits.push('виправлено помилок: ' + g.n.fix);
+      for (const [k, v] of Object.entries(g.n)) if (!['lesson','fix','improve'].includes(k)) bits.push(k + ': ' + v);
+      txt = `📝 <b>«${E(lessonName(g.sec, g.lesson))}»</b> <span class="mut">${E(secName(g.sec))}</span><br><span class="small">${E(bits.join('; '))}</span>`; }
+    else if (g.kind === 'urep') txt = `📝 <b>Повторення помилок</b> <span class="mut">${E(secName(g.sec))}</span><br><span class="small">${g.rn ? 'виправлено ' + g.rok + ' з ' + g.rn : 'розпочато'}</span>`;
+    else if (g.kind === 'mdaily') txt = '🔢 Денний план з математики';
+    else if (g.kind === 'udaily') txt = '📝 Денний план з української';
+    else txt = E(g.subj + ' · ' + g.type + ' ×' + g.n[g.type]);
+    return {day:g.day, t0:g.t0, t1:g.t1, txt, c:g.c};
+  });
+  for (const r of rd) rows.push({day: new Date(r.started_at).toLocaleDateString('sv-SE', {timeZone:'Europe/Kyiv'}), t0:r.started_at, t1:r.ended_at,
+    txt:`📚 <b>Читання «${E(r.book||'')}»</b> <span class="mut">${E(RST[r.status]||r.status)}</span><br><span class="small">${r.minutes} хв${r.pages ? ', с. ' + E(r.pages) : ''}</span>`, c:Number(r.coins)||0});
+  return rows;
+}
+async function activity(box){
+  const since = new Date(Date.now() - 14*864e5).toLocaleDateString('sv-SE', {timeZone:'Europe/Kyiv'});
+  let ev = [], rd = [];
+  try { ev = await fetchAll(() => sb.from('events').select('t,day,subj,type,payload,coins').gte('day', since).order('t'));
+        rd = await fetchAll(() => sb.from('reading').select('started_at,ended_at,book,pages,minutes,status,coins').gte('started_at', since).order('started_at')); }
+  catch (e) { box.innerHTML = `<div class="err">${E(e.message)}</div>`; return; }
+  const rows = activityRows(ev, rd);
+  const days = [...new Set(rows.map(r => r.day))].sort().reverse();
+  if (!days.length) { box.innerHTML = '<div class="card mut">За 14 днів занять не було.</div>'; return; }
+  box.innerHTML = days.map(d => { const rs = rows.filter(r => r.day === d).sort((a, b) => a.t0 < b.t0 ? -1 : 1); const tot = rs.reduce((s, r) => s + r.c, 0);
+    const dl = new Date(d + 'T12:00:00').toLocaleDateString('uk-UA', {weekday:'short', day:'2-digit', month:'2-digit'});
+    return `<div class="card" style="margin-bottom:8px"><b>${E(dl)}</b> <span class="mut small">· ${rs.length} ${rs.length % 10 >= 1 && rs.length % 10 <= 4 && (rs.length % 100 < 11 || rs.length % 100 > 14) ? 'заняття' : 'занять'} · +${money(tot)} 🪙</span><table style="margin-top:6px">${rs.map(r => `<tr><td class="mut small" style="white-space:nowrap;vertical-align:top">${span(r.t0, r.t1)}</td><td>${r.txt}</td><td style="text-align:right;white-space:nowrap;vertical-align:top">${r.c ? '+' + money(r.c) : ''}</td></tr>`).join('')}</table></div>`; }).join('');
+}
+
 async function ledger(){
   const { data: l } = await sb.from('ledger').select('*').order('at',{ascending:false}).limit(60);
   const { data: ev } = await sb.from('events').select('day,subj,coins').order('day',{ascending:false}).limit(2000);
@@ -184,8 +246,10 @@ async function ledger(){
   const subs = [...new Set((ev||[]).map(e=>e.subj))];
   const bal = (await sb.from('ledger').select('amount')).data.reduce((s,x)=>s+Number(x.amount),0);
   tab().innerHTML = `<div class="card"><b>Баланс: ${money(bal)} 🪙</b><div class="row" style="margin-top:8px"><input id="ba" type="number" placeholder="+/− монет" style="width:120px"><input id="bn" placeholder="За що (дитина побачить)" style="flex:1;min-width:200px"><button class="btn" id="bb">Додати</button></div></div>
+    <h2>Що й коли робив (14 днів)</h2><div id="act"><div class="card mut">Завантажую…</div></div>
     <h2>Монети за навчання по днях</h2><div class="card"><table><tr><th>День</th>${subs.map(s=>`<th>${E(s)}</th>`).join('')}</tr>${days.map(d=>`<tr><td>${d}</td>${subs.map(s=>`<td>${money(byDay[d+'|'+s]||0)}</td>`).join('')}</tr>`).join('')}</table></div>
     <h2>Рух монет</h2><div class="card"><table>${(l||[]).map(x=>`<tr><td class="mut">${fmtT(x.at)}</td><td>${E(x.kind)}</td><td>${E(x.note||'')}</td><td style="text-align:right">${x.amount>0?'+':''}${money(x.amount)}</td></tr>`).join('')}</table></div>`;
+  activity(document.getElementById('act'));
   document.getElementById('bb').onclick = async () => { const a = Number(document.getElementById('ba').value), n = document.getElementById('bn').value.trim(); if (!a) return;
     const { error } = await sb.from('ledger').insert({amount:a, kind:a>0?'bonus':'adjust', note:n||null}); if (error) alertBox(error.message); else ledger(); };
 }
