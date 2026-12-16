@@ -84,14 +84,7 @@ function wirePhotos(){
   const inp = document.getElementById('ph'), th = document.getElementById('th');
   inp.onchange = async () => { for (const f of inp.files) { const b = await shrink(f); photos.push(b); const im = document.createElement('img'); im.src = URL.createObjectURL(b); th.append(im); } inp.value = ''; };
 }
-async function shrink(file){
-  try {
-    const img = await createImageBitmap(file); const k = Math.min(1, 1600 / Math.max(img.width, img.height));
-    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    return await new Promise(res => c.toBlob(res, 'image/jpeg', 0.8));
-  } catch (e) { return file; }
-}
+async function shrink(file){ return Skarb.shrink(file, 1600); }
 function wireMic(){
   const b = document.getElementById('mic'), ms = document.getElementById('ms'), pl = document.getElementById('pl');
   if (!navigator.mediaDevices || !window.MediaRecorder) { b.disabled = true; ms.textContent = 'голос на цьому пристрої недоступний — напиши текстом'; return; }

@@ -45,12 +45,16 @@ const Skarb = {
   },
   async suggest(name, path) { return Skarb.rpc('toy_suggest', { p_token: Skarb.token(), p_name: name, p_photo_path: path }); },
   async shrink(file, max) {
-    try {
-      const img = await createImageBitmap(file); const k = Math.min(1, (max || 1000) / Math.max(img.width, img.height));
-      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      return await new Promise(res => c.toBlob(res, 'image/jpeg', 0.82));
-    } catch (e) { return file; }
+    /* Зменшення фото перед відправкою. Спершу через <img>: так iPhone правильно враховує поворот камери (EXIF).
+       createImageBitmap на iPhone давав «стиснуте» фото з чорною смугою знизу (16.12.2026). */
+    max = max || 1000;
+    const draw = (src, w, h) => { const k = Math.min(1, max / Math.max(w, h)); const c = document.createElement('canvas');
+      c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+      return new Promise(res => c.toBlob(res, 'image/jpeg', 0.82)); };
+    try { const url = URL.createObjectURL(file); const img = new Image(); img.src = url; await img.decode();
+      const b = await draw(img, img.naturalWidth, img.naturalHeight); URL.revokeObjectURL(url); if (b) return b; } catch (e) {}
+    try { const bm = await createImageBitmap(file, { imageOrientation: 'from-image' }); const b = await draw(bm, bm.width, bm.height); if (b) return b; } catch (e) {}
+    return file;
   },
   photoUrl(path) { return path ? SKARB.url + '/storage/v1/object/public/toys/' + encodeURI(path) : ''; },
   coins(n) { return Math.floor(Number(n) || 0); },
