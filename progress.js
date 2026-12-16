@@ -79,8 +79,68 @@
         else if (r.status === 401 || r.status === 403) dead = true;
       }, function () { busy = false; });
   }
-  setTimeout(send, 3000);
-  setInterval(send, 20000);
+  /* ---------- Дитина: підтягнути прогрес з інших пристроїв ----------
+     При відкритті сторінки беремо з сервера найсвіжіший знімок кожного ключа (з будь-якого пристрою дитини).
+     - тут ключа немає (новий пристрій, очищений браузер) → беремо серверний;
+     - зірки уроків української → зводимо: по кожному уроку найкраща з двох (зірки ніколи не зменшуються);
+     - математика (медалі, рівні) → новіша за часом останнього збереження (prog.ts);
+     - черга помилок і журнал подій → серверні, якщо тут з останнього надсилання нічого не змінилось, інакше тутешні.
+     Якщо щось узято і відповідь прийшла швидко (до 4 с) — сторінка один раз перезавантажується, щоб тренажер це показав.
+     Якщо відповідь запізнилась — нічого не пишемо (тренажер уже працює), зведемо при наступному відкритті. */
+  var t0 = Date.now(), pulled = false;
+  function merge(k, mine, theirs) {
+    try {
+      if (/-v[0-9]+$/.test(k)) {             /* українська: {урок: зірки} → найкраща */
+        var a = JSON.parse(mine) || {}, b = JSON.parse(theirs) || {}, o = {}, x;
+        for (x in b) o[x] = b[x];
+        for (x in a) o[x] = (typeof a[x] === 'number' && typeof o[x] === 'number') ? Math.max(a[x], o[x]) : a[x];
+        return JSON.stringify(o);
+      }
+      if (k === 'm3p50') {                    /* математика: новіша за часом збереження */
+        var pa = JSON.parse(mine) || {}, pb = JSON.parse(theirs) || {};
+        return (pb.ts || 0) > (pa.ts || 0) ? theirs : mine;
+      }
+    } catch (e) {}
+    return mine;                              /* -errq, m3ev: тутешні */
+  }
+  function pull() {
+    if (dead || typeof fetch !== 'function') { pulled = true; return; }
+    fetch(URL_ + '/rest/v1/rpc/load_progress', { method: 'POST',
+      headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_token: tok }) })
+      .then(function (r) {
+        if (r.status === 401 || r.status === 403) { dead = true; return null; }
+        return r.ok ? r.json() : null;
+      })
+      .then(function (rows) {
+        pulled = true;
+        if (!rows || !rows.length) return;
+        if (Date.now() - t0 > 4000) return;   /* запізно — не заважаємо тренажеру */
+        var sent = {}; try { sent = JSON.parse(ls.getItem(SENT) || '{}') || {}; } catch (e) { sent = {}; }
+        var touched = false;
+        rows.forEach(function (row) {
+          var k = row.key, srv = row.data; if (!RX.test(k) || srv == null) return;
+          var loc = ls.getItem(k), hs = h(srv);
+          if (loc != null && h(loc) === hs) { sent[k] = hs; return; }
+          var val;
+          if (loc == null) val = srv;
+          else if (/-v[0-9]+$/.test(k) || k === 'm3p50') val = merge(k, loc, srv);   /* зірки/медалі не губляться */
+          else val = sent[k] === h(loc) ? srv : loc;                             /* -errq, m3ev */
+          if (h(val) === h(loc || '')) return;
+          if (val === srv) sent[k] = hs;                                          /* інакше зведене піде на сервер як зміна */
+          try { ls.setItem(k, val); touched = true; } catch (e) {}
+        });
+        try { ls.setItem(SENT, JSON.stringify(sent)); } catch (e) {}
+        var guard = 'skarb-pv-reload';
+        if (touched) {
+          var last = 0; try { last = +sessionStorage.getItem(guard) || 0; } catch (e) {}
+          if (Date.now() - last > 30000) { try { sessionStorage.setItem(guard, String(Date.now())); } catch (e) {} location.reload(); }
+        }
+      })
+      .catch(function () { pulled = true; });
+  }
+  pull();
+  setTimeout(function first() { if (!pulled && Date.now() - t0 < 15000) return setTimeout(first, 1000); send(); }, 3000);
+  setInterval(function () { if (pulled) send(); }, 20000);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') send(true); });
   window.addEventListener('pagehide', function () { send(true); });
 })();
