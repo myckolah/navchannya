@@ -123,17 +123,58 @@ async function draws(){
 }
 
 /* ---------- Каталог ---------- */
+let showGiven = false; /* видані іграшки в каталозі за замовчуванням приховані */
+/* Обрізання фото іграшки: виділити прямокутник пальцем/мишею → новий файл у сховищі (старий лишається для відкату) → toys.photo_path. */
+function cropPhoto(id, path){
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px';
+  ov.innerHTML = `<div style="color:#fff;font-size:14px;text-align:center">Проведіть пальцем або мишею по фото, щоб виділити потрібну частину</div>
+    <div id="cw" style="position:relative;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden;max-width:95vw"><img id="ci" crossorigin="anonymous" draggable="false" style="display:block;max-width:95vw;max-height:70vh"><div id="cb" style="position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.55);display:none;pointer-events:none"></div></div>
+    <div style="display:flex;gap:8px"><button class="btn" id="cs" disabled>Зберегти</button><button class="btn sec" id="cq" style="background:#fff">Скасувати</button></div><div id="cm" style="color:#fff;font-size:13px;min-height:1em"></div>`;
+  document.body.appendChild(ov);
+  const img = ov.querySelector('#ci'), box = ov.querySelector('#cb'), cw = ov.querySelector('#cw'), cs = ov.querySelector('#cs'), cm = ov.querySelector('#cm');
+  img.onerror = () => { cm.textContent = 'Фото не завантажилось.'; };
+  img.src = Skarb.photoUrl(path) + '?c=' + Date.now();
+  let sel = null, st = null;
+  const pt = e => { const r = img.getBoundingClientRect(); return { x: Math.min(Math.max(e.clientX - r.left, 0), r.width), y: Math.min(Math.max(e.clientY - r.top, 0), r.height) }; };
+  const draw = () => { if (!sel) { box.style.display = 'none'; return; } Object.assign(box.style, { display: 'block', left: sel.x + 'px', top: sel.y + 'px', width: sel.w + 'px', height: sel.h + 'px' }); };
+  cw.onpointerdown = e => { e.preventDefault(); try { cw.setPointerCapture(e.pointerId); } catch (_) {} st = pt(e); sel = null; draw(); cs.disabled = true; };
+  cw.onpointermove = e => { if (!st) return; const p = pt(e); sel = { x: Math.min(st.x, p.x), y: Math.min(st.y, p.y), w: Math.abs(p.x - st.x), h: Math.abs(p.y - st.y) }; draw(); };
+  cw.onpointerup = cw.onpointercancel = () => { st = null; if (sel && (sel.w < 20 || sel.h < 20)) { sel = null; draw(); } cs.disabled = !sel; };
+  const close = () => { document.removeEventListener('keydown', esc); ov.remove(); };
+  const esc = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', esc);
+  ov.querySelector('#cq').onclick = close;
+  cs.onclick = async () => {
+    cs.disabled = true; cm.textContent = 'Зберігаю…';
+    try {
+      const k = img.naturalWidth / img.clientWidth;
+      const sx = Math.round(sel.x * k), sy = Math.round(sel.y * k), sw = Math.round(sel.w * k), sh = Math.round(sel.h * k);
+      const m = Math.min(1, 900 / Math.max(sw, sh));
+      const c = document.createElement('canvas'); c.width = Math.round(sw * m); c.height = Math.round(sh * m);
+      c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+      if (!blob) throw new Error('не вдалося підготувати фото');
+      const np = (path.startsWith('wish/') ? 'wish/' : '') + crypto.randomUUID() + '.jpg';
+      const up = await sb.storage.from('toys').upload(np, blob, { contentType: 'image/jpeg' });
+      if (up.error) throw up.error;
+      const { error } = await sb.from('toys').update({ photo_path: np }).eq('id', id);
+      if (error) throw error;
+      close(); toys();
+    } catch (e) { cm.textContent = 'Не вдалося: ' + (e.message || e); cs.disabled = false; }
+  };
+}
 async function toys(){
   const { data: tiers } = await sb.from('tiers').select('*').order('sort');
   const { data: list, error } = await sb.from('toys').select('*').neq('status','removed').order('created_at');
   if (error) { errView(error); return; }
   const st = {available:'у скрині', drawn:'витягнуто, чекає видачі', given:'видано', declined:'не для скрині'};
-  const wl = list.filter(x=>x.status==='wish');
-  const wishHtml = wl.length ? `<h2>📸 Нові фото від дитини (${wl.length})</h2>` + wl.map(x=>`<div class="card toy big" style="margin-bottom:8px">${x.photo_path?`<a href="${Skarb.photoUrl(x.photo_path)}" target="_blank"><img src="${Skarb.photoUrl(x.photo_path)}"></a>`:'<span style="font-size:40px">🧸</span>'}<div style="flex:1"><b data-nm="${x.id}">${E(x.name)}</b> <button class="btn sec small" data-rn="${x.id}" title="Перейменувати" style="padding:2px 8px">✏️</button><div class="small mut">дитина сфотографувала ${new Date(x.suggested_at).toLocaleDateString('uk-UA')}</div>
+  const wl = list.filter(x=>x.status==='wish'), ng = list.filter(x=>x.status==='given').length;
+  const wishHtml = wl.length ? `<h2>📸 Нові фото від дитини (${wl.length})</h2>` + wl.map(x=>`<div class="card toy big" style="margin-bottom:8px">${x.photo_path?`<a href="${Skarb.photoUrl(x.photo_path)}" target="_blank"><img src="${Skarb.photoUrl(x.photo_path)}"></a>`:'<span style="font-size:40px">🧸</span>'}<div style="flex:1"><b data-nm="${x.id}">${E(x.name)}</b> <button class="btn sec small" data-rn="${x.id}" title="Перейменувати" style="padding:2px 8px">✏️</button>${x.photo_path?` <button class="btn sec small" data-cr="${x.id}" data-p="${E(x.photo_path)}" title="Обрізати фото" style="padding:2px 8px">✂️</button>`:''}<div class="small mut">дитина сфотографувала ${new Date(x.suggested_at).toLocaleDateString('uk-UA')}</div>
       <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><select data-wt="${x.id}">${tiers.map(t=>`<option value="${t.tier}">${E(t.name)} (${t.price} 🪙)</option>`).join('')}</select><input data-wp="${x.id}" type="number" min="0" placeholder="ціна, грн" style="width:110px"><button class="btn small" data-wok="${x.id}">В скриню</button><button class="btn sec small" data-wno="${x.id}">Не в скриню</button></div></div></div>`).join('') : '';
   tab().innerHTML = wishHtml + `<div class="card"><b>Додати іграшку</b><div class="row" style="margin-top:8px"><input id="tn" placeholder="Назва" style="flex:1;min-width:180px">
       <select id="tt">${tiers.map(t=>`<option value="${t.tier}">${E(t.name)} (${t.price} 🪙)</option>`).join('')}</select><input type="file" id="tp" accept="image/*"><button class="btn" id="add">Додати</button></div><div class="small mut" id="am">Дитина бачить лише скриню й кількість сюрпризів; назву й фото — після відкриття.</div></div>`
-   + tiers.map(t=>`<h2>${E(t.name)} — ${t.price} 🪙</h2>`+(list.filter(x=>x.tier===t.tier).map(x=>`<div class="card toy">${x.photo_path?`<a class="ph" href="${Skarb.photoUrl(x.photo_path)}" target="_blank"><img src="${Skarb.photoUrl(x.photo_path)}"></a>`:'<span style="font-size:40px">🧸</span>'}<div style="flex:1"><b data-nm="${x.id}">${E(x.name)}</b> <button class="btn sec small" data-rn="${x.id}" title="Перейменувати" style="padding:2px 8px">✏️</button><div class="small mut">${st[x.status]||x.status}${x.price_uah!=null?' · '+x.price_uah+' грн':''}</div></div>${x.status==='available'?`<select data-mv="${x.id}" title="Перекласти в іншу скриню" style="max-width:170px">${tiers.map(o=>`<option value="${o.tier}"${o.tier===x.tier?' selected':''}>${E(o.name)}</option>`).join('')}</select> <button class="btn sec small" data-rm="${x.id}">Прибрати</button>`:''}</div>`).join('')||'<div class="card mut">Порожньо</div>')).join('');
+   + (ng?`<label class="small" style="display:block;margin:12px 0 0"><input type="checkbox" id="sg"${showGiven?' checked':''}> Показати видані іграшки (${ng})</label>`:'') + tiers.map(t=>`<h2>${E(t.name)} — ${t.price} 🪙</h2>`+(list.filter(x=>x.tier===t.tier&&(showGiven||x.status!=='given')).map(x=>`<div class="card toy">${x.photo_path?`<a class="ph" href="${Skarb.photoUrl(x.photo_path)}" target="_blank"><img src="${Skarb.photoUrl(x.photo_path)}"></a>`:'<span style="font-size:40px">🧸</span>'}<div style="flex:1"><b data-nm="${x.id}">${E(x.name)}</b> <button class="btn sec small" data-rn="${x.id}" title="Перейменувати" style="padding:2px 8px">✏️</button>${x.photo_path?` <button class="btn sec small" data-cr="${x.id}" data-p="${E(x.photo_path)}" title="Обрізати фото" style="padding:2px 8px">✂️</button>`:''}<div class="small mut">${st[x.status]||x.status}${x.price_uah!=null?' · '+x.price_uah+' грн':''}</div></div>${x.status==='available'?`<select data-mv="${x.id}" title="Перекласти в іншу скриню" style="max-width:170px">${tiers.map(o=>`<option value="${o.tier}"${o.tier===x.tier?' selected':''}>${E(o.name)}</option>`).join('')}</select> <button class="btn sec small" data-rm="${x.id}">Прибрати</button>`:''}</div>`).join('')||'<div class="card mut">Порожньо</div>')).join('');
   document.getElementById('add').onclick = async () => {
     const name = document.getElementById('tn').value.trim(), tier = document.getElementById('tt').value, f = document.getElementById('tp').files[0], am = document.getElementById('am');
     if (!name) { am.textContent = 'Вкажіть назву.'; return; }
@@ -152,6 +193,8 @@ async function toys(){
     inp.onkeydown=e=>{ if(e.key==='Enter') save(); if(e.key==='Escape') toys(); }; });
   /* Перекласти іграшку в іншу скриню — лише для тих, що «у скрині» (витягнуті вже прив'язані до відкриття). */
   tab().querySelectorAll('[data-mv]').forEach(sel=>sel.onchange=async()=>{ sel.disabled=true; const { error } = await sb.from('toys').update({tier:sel.value}).eq('id',sel.dataset.mv).eq('status','available'); if (error) { alertBox(error.message); sel.disabled=false; return; } toys(); });
+  const sg = document.getElementById('sg'); if (sg) sg.onchange = () => { showGiven = sg.checked; toys(); };
+  tab().querySelectorAll('[data-cr]').forEach(b=>b.onclick=()=>cropPhoto(b.dataset.cr, b.dataset.p));
   tab().querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{ await sb.from('toys').update({status:'removed'}).eq('id',b.dataset.rm); toys(); });
   tab().querySelectorAll('[data-wok]').forEach(b=>b.onclick=async()=>{ const id=b.dataset.wok; const tier=tab().querySelector(`[data-wt="${id}"]`).value; const pv=tab().querySelector(`[data-wp="${id}"]`).value;
     const { error } = await sb.from('toys').update({status:'available', tier, price_uah: pv===''?null:Math.max(0,parseInt(pv,10)||0)}).eq('id',id); if (error) { alertBox(error.message); return; } toys(); });
