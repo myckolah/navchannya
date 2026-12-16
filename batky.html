@@ -86,9 +86,9 @@ async function errView(error){
 }
 
 /* ---------- Читання ---------- */
-async function signed(path){ if(!path) return null; const { data } = await sb.storage.from('reading').createSignedUrl(path, 3600); return data && data.signedUrl; }
+async function signed(path){ if(!path) return null; try { const { data } = await sb.storage.from('reading').createSignedUrl(path, 3600); return data && data.signedUrl; } catch (e) { return null; } }
 async function reading(){
-  await sb.rpc('reading_auto').catch(()=>{});
+  try { await sb.rpc('reading_auto'); } catch (e) {}   /* запити supabase не мають .catch — лише await */
   const { data: rows, error } = await sb.from('reading').select('*').in('status',['pending','retry']).order('created_at');
   const { data: done } = await sb.from('reading').select('*').not('status','in','(pending,retry)').order('decided_at',{ascending:false}).limit(10);
   if (error) { errView(error); return; }
