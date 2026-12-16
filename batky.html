@@ -65,12 +65,12 @@ function loginView(msg){
 }
 
 function shell(email){
-  const tabs = [['reading','📚 Читання'],['draws','🎁 Видача'],['toys','🧸 Каталог'],['devices','📱 Пристрої'],['rates','⚙️ Ставки'],['ledger','📒 Журнал'],['aschild','👀 Як дитина'],['schooltab','🏫 Школа']];
+  const tabs = [['reading','📚 Читання'],['draws','🎁 Видача'],['toys','🧸 Каталог'],['devices','📱 Пристрої'],['rates','⚙️ Ставки'],['ledger','📒 Журнал'],['aschild','👀 Як дитина'],['schooltab','🏫 Школа'],['knowledge','📈 Стан знань']];
   app.innerHTML = `<div class="row" style="justify-content:space-between"><span class="mut small">${E(email)}</span><button class="btn sec small" id="out">Вийти</button></div>
     <div class="tabs">${tabs.map(([k,t])=>`<button data-k="${k}" class="${k===TAB?'on':''}">${t}</button>`).join('')}</div><div id="tab"></div>`;
   document.getElementById('out').onclick = async()=>{await sb.auth.signOut(); start();};
   app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{TAB=b.dataset.k; RETRIED=false; shell(email);});
-  ({reading, draws, toys, devices, rates, ledger, aschild, schooltab})[TAB]();
+  ({reading, draws, toys, devices, rates, ledger, aschild, schooltab, knowledge})[TAB]();
 }
 const tab = () => document.getElementById('tab');
 /* Якщо запит пішов без входу (сесія в браузері застаріла) — оновлюємо сесію один раз, інакше просимо увійти знову. */
@@ -218,6 +218,31 @@ async function devices(){
 }
 
 /* ---------- Ставки ---------- */
+/* ---------- Статистика 14/7 днів: хвилини й монети по предметах (для «Стан знань» і «Економіки») ----------
+   Математика — проміжки між подіями одного пристрою до 5 хв; українська — тривалість уроків/повторень (ms у подіях);
+   читання — зараховані хвилини. Монети — фактично нараховані (з урахуванням стелі). */
+async function learnStats(days){
+  const since = new Date(Date.now() - days*864e5).toLocaleDateString('sv-SE', {timeZone:'Europe/Kyiv'});
+  const ev = await fetchAll(() => sb.from('events').select('t,day,subj,type,payload,coins,device_id').gte('day', since).order('t'));
+  const rd = await fetchAll(() => sb.from('reading').select('started_at,minutes,status,coins').gte('started_at', since));
+  const lg = await fetchAll(() => sb.from('ledger').select('at,amount,kind').gte('at', since));
+  const o = {math:{min:0,c:0}, ukr:{min:0,c:0}, read:{min:0,c:0}, bonus:0, days:new Set()};
+  const last = {};
+  for (const e of ev) { o.days.add(e.day); const s = o[e.subj]; if (!s) continue; s.c += Number(e.coins)||0;
+    if (e.subj === 'math') { const p = last[e.device_id]; const t = new Date(e.t).getTime(); if (p && t - p < 300000) s.min += (t - p)/60000; last[e.device_id] = t; }
+    if (e.subj === 'ukr' && ['lesson','quick','repeat_done'].includes(e.type)) s.min += ((e.payload||{}).ms||0)/60000; }
+  for (const r of rd) if (['approved','partial','auto'].includes(r.status)) { o.read.min += r.minutes||0; o.read.c += Number(r.coins)||0; o.days.add(new Date(r.started_at).toLocaleDateString('sv-SE',{timeZone:'Europe/Kyiv'})); }
+  for (const l of lg) if (l.kind === 'bonus') o.bonus += Number(l.amount)||0;
+  return o;
+}
+const perMin = s => s.min >= 1 ? money(s.c / s.min) : '—';
+async function economy(box){
+  let o, t; try { o = await learnStats(14); t = (await sb.from('tiers').select('*').order('sort')).data || []; } catch (e) { box.innerHTML = `<div class="err">${E(e.message)}</div>`; return; }
+  const tot = o.math.c + o.ukr.c + o.read.c + o.bonus, act = Math.max(1, o.days.size), perDay = tot/14, perAct = tot/act;
+  box.innerHTML = `<b>Економіка за 14 днів</b><p class="small mut" style="margin:6px 0">Зароблено ${money(tot)} 🪙 (математика ${money(o.math.c)}, українська ${money(o.ukr.c)}, читання ${money(o.read.c)}, бонуси ${money(o.bonus)}). Днів із заняттями: ${o.days.size}. У середньому ${money(perDay)} 🪙 на календарний день, ${money(perAct)} — на день із заняттями.</p>
+    <table><tr><th>Скриня</th><th>Ціна</th><th>Днів до неї (у середньому)</th></tr>${t.map(x=>`<tr><td>${E(x.name)}</td><td>${x.price} 🪙</td><td>${perDay > 0 ? money(x.price/perDay) : '—'}</td></tr>`).join('')}</table>
+    <p class="small mut" style="margin:6px 0 0">Монет за хвилину: математика ${perMin(o.math)}, українська ${perMin(o.ukr)}, читання ${perMin(o.read)}. Орієнтир — близько 1,5 (≈15 монет за 10 хв зосередженої роботи).</p>`;
+}
 async function rates(){
   const { data: r } = await sb.from('rates').select('*').order('key'); const { data: t } = await sb.from('tiers').select('*').order('sort');
   tab().innerHTML = `<div class="card"><b>Ціни скринь</b><table>${t.map(x=>`<tr><td>${E(x.name)}</td><td><input type="number" min="1" value="${x.price}" data-tier="${x.tier}" style="width:110px"> 🪙</td></tr>`).join('')}</table></div>
@@ -227,6 +252,7 @@ async function rates(){
     for (const i of tab().querySelectorAll('[data-key]')) { const { error } = await sb.from('rates').update({value: Number(i.value)}).eq('key', i.dataset.key); if (error) err = error; }
     for (const i of tab().querySelectorAll('[data-tier]')) { const { error } = await sb.from('tiers').update({price: parseInt(i.value,10)}).eq('tier', i.dataset.tier); if (error) err = error; }
     document.getElementById('sm').textContent = err ? ('Помилка: ' + err.message) : 'Збережено ✓'; };
+  const eb = document.createElement('div'); eb.className = 'card'; eb.style.marginTop = '12px'; eb.innerHTML = '<span class="mut">Рахую економіку…</span>'; tab().appendChild(eb); economy(eb);
 }
 
 /* ---------- 👀 Як дитина: пройти тренажер на копії прогресу дитини (progress.js, ?batky=1) ---------- */
@@ -296,6 +322,36 @@ async function schooltab(){
   });
 }
 
+/* ---------- 📈 Стан знань: зі знімків прогресу (public.progress, найсвіжіший знімок кожного ключа) ---------- */
+async function knowledge(){
+  tab().innerHTML = '<div class="card mut">Рахую…</div>';
+  let rows, s7, s14;
+  try { rows = await fetchAll(() => sb.from('progress').select('key,data,updated_at').order('updated_at', {ascending:false})); s7 = await learnStats(7); s14 = await learnStats(14); }
+  catch (e) { tab().innerHTML = `<div class="err">${E(e.message)}</div>`; return; }
+  const last = {}; for (const r of rows) if (!(r.key in last)) last[r.key] = r;
+  const J = k => { try { return last[k] ? JSON.parse(last[k].data) : null; } catch (e) { return null; } };
+  const now = Date.now(), D = 864e5;
+  const mp = J('m3p50') || {}, st = mp.st || {};
+  const lvN = {n:'⭐ звичайний', h:'🔥 складніше', o:'🏆 олімпіада'}, mt = {};
+  for (const [k, v] of Object.entries(st)) { const l = k.split('~')[1] || 'n'; const a = mt[l] || (mt[l] = {fresh:0, pale:0, work:0});
+    if (v.medal) { (v.mt && now - v.mt >= 21*D) ? a.pale++ : a.fresh++; } else if ((v.n||0) > 0) a.work++; }
+  const paid = J('skarb-paid') || {};
+  const ukr = TRAINERS.filter(x => x[2][0] !== 'm3p50').map(([t,, keys]) => { const k = keys[0], pr = J(k) || {}, ag = J(k + '-age') || {}, eq = J(k + '-errq') || [];
+    let fresh = 0, pale = 0, stars = 0, lost = 0;
+    for (const [id, s] of Object.entries(pr)) { if (!(s > 0)) continue; stars += s; (ag[id] && now - ag[id] >= 21*D) ? pale++ : fresh++; }
+    for (const [pk, p] of Object.entries(paid)) if (pk.startsWith(k + '/') && p && p.dec) lost++;
+    return {t, fresh, pale, stars, lost, eq: eq.length, at: last[k] && last[k].updated_at}; });
+  const row = (n, s) => `<tr><td>${n}</td><td>${money(s.min)} хв</td><td>${money(s.c)} 🪙</td><td>${perMin(s)}</td></tr>`;
+  tab().innerHTML = `<div class="card"><b>Час і монети</b><table><tr><th></th><th colspan="3">7 днів</th></tr>${row('🔢 Математика', s7.math)}${row('📝 Українська', s7.ukr)}${row('📚 Читання', s7.read)}</table>
+      <table style="margin-top:8px"><tr><th></th><th colspan="3">14 днів</th></tr>${row('🔢 Математика', s14.math)}${row('📝 Українська', s14.ukr)}${row('📚 Читання', s14.read)}</table>
+      <p class="small mut">Колонки: хвилини, монети, монет за хвилину. Час математики — за проміжками між відповідями (до 5 хв), української — тривалість уроків і повторень.</p></div>
+    <div class="card" style="margin-top:12px"><b>🔢 Медалі з математики</b>${last.m3p50 ? `<span class="small mut"> · знімок ${E(new Date(last.m3p50.updated_at).toLocaleString('uk-UA'))}</span>` : ''}
+      <table><tr><th>Рівень</th><th>🏅 свіжі</th><th>🕰 бліді</th><th>у роботі, без медалі</th></tr>${['n','h','o'].map(l => { const a = mt[l] || {fresh:0, pale:0, work:0}; return `<tr><td>${lvN[l]}</td><td>${a.fresh}</td><td>${a.pale}</td><td>${a.work}</td></tr>`; }).join('')}</table>
+      <p class="small mut">Медаль знімається через 42 дні без підтвердження — тоді тема знову «у роботі». На повторення в черзі: ${(mp.errq||[]).length}.</p></div>
+    <div class="card" style="margin-top:12px"><b>📝 Зірки з української</b><table><tr><th>Розділ</th><th>⭐ зірок</th><th>уроків свіжих</th><th>🕰 блідих</th><th>згасало</th><th>🔁 помилок</th></tr>${ukr.map(u => `<tr><td>${E(u.t)}</td><td>${u.stars}</td><td>${u.fresh}</td><td>${u.pale}</td><td>${u.lost}</td><td>${u.eq}</td></tr>`).join('')}</table>
+      <p class="small mut">Бліді — 21+ день без повтору; «згасало» — уроки, де через 42 дні зникала зірка. Дані — найсвіжіші знімки з пристроїв дитини (з’являються, коли дитина відкриває тренажер).</p></div>`;
+}
+
 /* ---------- Журнал ---------- */
 /* ---------- Журнал: які уроки й коли (події з тренажерів + читання) ---------- */
 const NAMES = window.SKARB_NAMES || {math:{}, ukr:{}, lv:{}};
@@ -327,12 +383,16 @@ function activityRows(ev, rd){
       if (g.n.step) bits.push(g.n.step + ' правильно з першої спроби');
       if (g.n.medal) bits.push('медалей: ' + g.n.medal);
       if (g.n.fix) bits.push('виправлено помилок: ' + g.n.fix);
-      for (const [k, v] of Object.entries(g.n)) if (!['step','medal','fix'].includes(k)) bits.push(k + ': ' + v);
+      if (g.n.retain) bits.push('медаль підтверджено');
+      for (const [k, v] of Object.entries(g.n)) if (!['step','medal','fix','retain'].includes(k)) bits.push(k + ': ' + v);
       txt = `🔢 <b>${E((m.em ? m.em + ' ' : '') + (m.t || g.m || '?'))}</b> <span class="mut">${E(NAMES.lv[g.l] || g.l || '')}</span><br><span class="small">${E(bits.join(', '))}</span>`; }
     else if (g.kind === 'ukr') { const bits = [];
       if (g.n.lesson) bits.push((g.n.lesson > 1 ? g.n.lesson + ' спроби, ' : '') + (g.stars ? '⭐'.repeat(g.stars) : 'без зірок') + ', вправ: ' + g.tasks + ', помилок: ' + g.mist + (g.ms ? ', ' + dur(g.ms) : ''));
       if (g.n.fix) bits.push('виправлено помилок: ' + g.n.fix);
-      for (const [k, v] of Object.entries(g.n)) if (!['lesson','fix','improve'].includes(k)) bits.push(k + ': ' + v);
+      if (g.n.ex) bits.push('правильних вправ: ' + g.n.ex);
+      if (g.n.quick) bits.push('коротке повторення: ' + g.n.quick);
+      if (g.n.retain) bits.push('зірки підтверджено');
+      for (const [k, v] of Object.entries(g.n)) if (!['lesson','fix','improve','ex','quick','retain','master'].includes(k)) bits.push(k + ': ' + v);
       txt = `📝 <b>«${E(lessonName(g.sec, g.lesson))}»</b> <span class="mut">${E(secName(g.sec))}</span><br><span class="small">${E(bits.join('; '))}</span>`; }
     else if (g.kind === 'urep') txt = `📝 <b>Повторення помилок</b> <span class="mut">${E(secName(g.sec))}</span><br><span class="small">${g.rn ? 'виправлено ' + g.rok + ' з ' + g.rn : 'розпочато'}</span>`;
     else if (g.kind === 'mdaily') txt = '🔢 Денний план з математики';
@@ -365,7 +425,7 @@ async function ledger(){
   const days = [...new Set((ev||[]).map(e=>e.day))].slice(0,14);
   const subs = [...new Set((ev||[]).map(e=>e.subj))];
   const bal = (await sb.from('ledger').select('amount')).data.reduce((s,x)=>s+Number(x.amount),0);
-  tab().innerHTML = `<div class="card"><b>Баланс: ${money(bal)} 🪙</b><div class="row" style="margin-top:8px"><input id="ba" type="number" placeholder="+/− монет" style="width:120px"><input id="bn" placeholder="За що (дитина побачить)" style="flex:1;min-width:200px"><button class="btn" id="bb">Додати</button></div></div>
+  tab().innerHTML = `<div class="card"><b>Баланс: ${money(bal)} 🪙</b><div class="small mut" style="margin-top:8px">⭐ Бонус від батьків — за старанність, акуратність, наполегливість (додатна сума); від’ємна — виправлення. Дитина бачить у «Останнє» з поясненням.</div><div class="row" style="margin-top:6px"><input id="ba" type="number" placeholder="+/− монет" style="width:120px"><input id="bn" placeholder="За що (дитина побачить)" style="flex:1;min-width:200px"><button class="btn" id="bb">⭐ Додати</button></div></div>
     <h2>Що й коли робив (14 днів)</h2><div id="act"><div class="card mut">Завантажую…</div></div>
     <h2>Монети за навчання по днях</h2><div class="card"><table><tr><th>День</th>${subs.map(s=>`<th>${E(s)}</th>`).join('')}</tr>${days.map(d=>`<tr><td>${d}</td>${subs.map(s=>`<td>${money(byDay[d+'|'+s]||0)}</td>`).join('')}</tr>`).join('')}</table></div>
     <h2>Рух монет</h2><div class="card"><table>${(l||[]).map(x=>`<tr><td class="mut">${fmtT(x.at)}</td><td>${E(x.kind)}</td><td>${E(x.note||'')}</td><td style="text-align:right">${x.amount>0?'+':''}${money(x.amount)}</td></tr>`).join('')}</table></div>`;

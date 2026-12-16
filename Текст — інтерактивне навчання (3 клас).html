@@ -585,7 +585,8 @@ function home(){
     SCHOOL==='done'?'🏫 Цей розділ уже вивчили в школі':'🔜 Скоро в школі — можна підготуватися'));
   const paleN=LESSONS.filter(l=>isPale(l.id)).length;
   if(paleN) app.append(h('div',{class:'card',style:'margin-bottom:14px;padding:12px 16px'},
-    h('b',{},'🕰 Зірки бліднуть: '+paleN+' '+(paleN===1?'урок':paleN<5?'уроки':'уроків')), h('div',{class:'muted',style:'font-size:14px'},'Пройди такий урок ще раз на стільки ж зірок або краще — і вони знову засяють. Без повтору бліді зірки за кілька тижнів згасають по одній.')));
+    h('b',{},'🕰 Зірки бліднуть: '+paleN+' '+(paleN===1?'урок':paleN<5?'уроки':'уроків')), h('div',{class:'muted',style:'font-size:14px'},'Коротко повтори урок ('+QN+' вправ, можна одну помилку) або пройди його ще раз на стільки ж зірок — і вони знову засяють. Без повтору бліді зірки за кілька тижнів згасають по одній.'),
+    h('div',{class:'actions',style:'margin-top:8px;flex-wrap:wrap'}, LESSONS.map((l,i)=>isPale(l.id)?h('button',{class:'btn small', 'data-quick':l.id, onclick:()=>startQuick(i)},'🔁 '+(i+1)+'. '+l.title):null))));
   if(ERRQ.length) app.append(h('div',{class:'grid',style:'margin-bottom:14px'},
     h('button',{class:'lesson-card rq', onclick:startRepeat},
       h('span',{class:'num'},'Повторення'),
@@ -652,18 +653,20 @@ function openLesson(li){
 
 function showTask(){
   const l=state.rq ? RQ_LESSON : LESSONS[state.li];
-  if(state.i>=state.tasks.length) return state.rq ? finishRepeat() : finishLesson();
+  if(state.i>=state.tasks.length) return state.rq ? finishRepeat() : state.quick ? finishQuick() : finishLesson();
   window.scrollTo(0,0);
   app.innerHTML='';
   app.append(lessonHeader(l));
   const en=state.tasks[state.i], t=en.t;
   keyHandler=null;
   const card=h('div',{class:'card'+(en.rep||state.rq?' rep':'')});
-  card.append(h('div',{class:'task-n'}, state.rq ? '🔁 Повторення · вправа '+(state.i+1) : en.rep ? '🔁 Повторюємо схожу вправу' : 'Вправа '+(state.i+1)));
+  card.append(h('div',{class:'task-n'}, state.rq ? '🔁 Повторення · вправа '+(state.i+1) : state.quick ? '🔁 Коротке повторення · вправа '+(state.i+1)+' з '+state.tasks.length : en.rep ? '🔁 Повторюємо схожу вправу' : 'Вправа '+(state.i+1)));
   app.append(card);
   const done=(err)=>{
     if(en.answered) return; en.answered=true;
     if(state.rq){ if(err===0) state.okc++; if(qHit(en.lid, en.ti, err===0)) state.fixed++; return; }
+    if(err===0 && !en.rep) payEx(l.id, en.ti);
+    if(state.quick){ state.mistakes+=err; if(err>0) qAdd(l.id, en.ti); return; }
     if(!en.rep){ state.mistakes+=err; if(err>0){ qAdd(l.id, en.ti); insertRepeat(en); } }
     else { qHit(l.id, en.ti, err===0); if(err>0 && en.rep<2) insertRepeat(en); }
   };
@@ -699,6 +702,40 @@ function finishRepeat(){
       left ? h('button',{class:'btn','data-primary':'', onclick:startRepeat},'Ще повторити') : null,
       h('button',{class:left?'btn ghost':'btn', 'data-primary':left?false:'', onclick:home},'До всіх уроків')),
     kbHint(['Enter', left?'ще повторити':'до уроків'],['Esc','до уроків'])
+  );
+  state=null; app.append(card); keyHandler=null;
+  focusEl(card.querySelector('[data-primary]'));
+}
+
+/* ========= ПЛАТА ЗА ВПРАВУ І КОРОТКЕ ПОВТОРЕННЯ =========
+   ex — правильна вправа з першої спроби (ставка ukr.ex). В уроці, що вже на ★★★ і не блідий, — лише кожна третя,
+   щоб вигідніше було йти далі, ніж перепроходити опановане (як у математиці після медалі).
+   Коротке повторення (?repeat=<урок> або кнопка біля блідого уроку): QN випадкових вправ уроку; не більше однієї помилки —
+   зірки знову яскраві (вік = зараз), за блідий урок — подія retain. Більше помилок — зірки не змінюються. */
+function payEx(lid, ti){ const s=progress[lid]||0; if(s>=3 && !isPale(lid)){ state.c3=(state.c3||0)+1; if(state.c3%3) return; } emit('ex',{lesson:lid, task:ti}); }
+const QN=5;
+function startQuick(li){
+  const l=LESSONS[li]; const idx=shuf(l.tasks.map((t,i)=>i)).slice(0,QN).sort((a,b)=>a-b);
+  state={li, quick:true, i:0, mistakes:0, t0:Date.now(), tasks:idx.map(ti=>({t:l.tasks[ti], ti, src:l.tasks[ti], rep:0}))};
+  showTask();
+}
+function finishQuick(){
+  const li=state.li, l=LESSONS[li], m=state.mistakes, n=state.tasks.length, s=progress[l.id]||0;
+  const ok=m<=1 && s>0, wasPale=isPale(l.id);
+  if(ok){ AGE[l.id]=Date.now(); if(AGE._g) delete AGE._g[l.id]; saveAge(); if(wasPale) payLesson(l.id, s, true); }
+  emit('quick',{lesson:l.id, n, mistakes:m, ok, stars:s, ms:Date.now()-state.t0});
+  window.scrollTo(0,0); app.innerHTML='';
+  app.append(h('div',{class:'lhead'}, h('button',{class:'btn ghost small', onclick:home},'← Уроки'), h('div',{class:'bar'},h('i',{style:'width:100%'}))));
+  const card=h('div',{class:'card center'},
+    h('div',{class:'task-n'},'🔁 Коротке повторення · '+l.title),
+    h('h2',{}, ok ? (wasPale?'Зірки знову яскраві! ✨':'Урок підтверджено!') : 'Ще трохи потренуйся'),
+    h('div',{class:'result-stars',style:'color:#e0a800'+(ok||!wasPale?'':';opacity:.38')}, stars(s)),
+    h('p',{}, m===0?'Жодної помилки!':'Помилок: '+m+'.'),
+    ok?null:h('p',{class:'muted'}, s?'Для короткого повторення можна помилитися не більше одного разу. Пройди урок повністю на '+s+' '+(s===1?'зірку':'зірки')+' — і вони знову засяють.':'Спершу пройди урок повністю.'),
+    h('div',{class:'actions',style:'justify-content:center'},
+      h('button',{class:ok?'btn ghost':'btn', 'data-primary':ok?false:'', onclick:()=>openLesson(li)},'Пройти урок повністю'),
+      h('button',{class:ok?'btn':'btn ghost', 'data-primary':ok?'':false, onclick:home},'До всіх уроків')),
+    kbHint(['Enter', ok?'до уроків':'пройти урок'],['Esc','до уроків'])
   );
   state=null; app.append(card); keyHandler=null;
   focusEl(card.querySelector('[data-primary]'));
@@ -1045,7 +1082,14 @@ document.addEventListener('keydown',e=>{
     if(prim){ e.preventDefault(); prim.click(); }
   }
 });
-home();
+/* Вхід з меню «🔁 Повторення дня»: ?repeat=errq — помилки розділу; ?repeat=<урок> — коротке повторення уроку. */
+(function boot(){
+  let r=null; try{ r=new URLSearchParams(location.search).get('repeat'); }catch(e){}
+  if(r){ try{ const u=new URL(location.href); u.searchParams.delete('repeat'); history.replaceState(null,'',u.href); }catch(e){}
+    if(r==='errq' && ERRQ.length) return startRepeat();
+    const li=LESSONS.findIndex(l=>l.id===r); if(li>=0 && (progress[r]||0)>0) return startQuick(li); }
+  home();
+})();
 </script>
 </body>
 </html>

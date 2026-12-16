@@ -2506,6 +2506,7 @@ function home(){
  <div class="total"><b>🏅 ${med} / ${max}</b><div class="bar"><i style="width:${med/max*100}%"></i></div><span>${dq?'🔁 на повторення: '+dq:'⭐'}</span></div>
  <div class="grid acts2">
   <button class="mcard day" data-a="daily"><span class="em">▶️</span><b>Тренування дня</b><small>${DAILYN} задач: повторення помилок, слабкі теми й підготовка до нових${Object.keys(prog.sch).length?'':' · 🏫 що вже вивчили в школі, позначають батьки'}${dl.date==today()?' · ✅ сьогодні зроблено':''}${dl.streak>1?' · 🔥 '+dl.streak+' дн. поспіль':''}</small></button>
+  <button class="mcard day" data-a="rep"><span class="em">🔁</span><b>Повторення</b><small>${(()=>{const p=repPale().length,e=repErr().length;return p||e?[p?'бліді медалі: '+p:'',e?'помилки: '+e:''].filter(Boolean).join(' · ')+' · до 15 задач':'зараз повторювати нічого 🎉'})()}</small></button>
   <button class="mcard blz" data-a="fmap"><span class="em">✖️</span><b>Таблиця множення: швидкі й повільні</b><small>🟩 ${CORE.filter(([a,b])=>fState(a,b)=='fast').length} з ${CORE.length} швидко · 🐢 тренуй повільні</small></button>
   <button class="mcard blz" data-a="blitz"><span class="em">⚡</span><b>Бліц: таблиця множення</b><small>60 секунд, до 20${prog.best.blitz_smart?' · рекорд: '+prog.best.blitz_smart:''}</small></button>
   <button class="mcard test" data-a="short"><span class="em">🎯</span><b>Коротка перевірка</b><small>${SHORTN} задач з різних тем${prog.best['short_'+LV]!=null?' · найкраще: '+prog.best['short_'+LV]+'/'+SHORTN:''}</small></button>
@@ -2514,7 +2515,7 @@ function home(){
  ${gridHtml()}
  <p class="foot"><a href="#" id="rep">👨‍👩‍👦 Звіт для батьків</a> · <a href="#" id="sch">🏫 Що вже вивчили в школі</a> · Побудови виконуються на сітці мишкою або клавіатурою. ${prog._view=='book'?'Завдання складено за типами вправ підручника «Математика, 3 клас» (Н. Листопад, 2020), частини 1 і 2; теми «Ціна, кількість, вартість», «Таблиці й діаграми», «Кути», «Місткість» і розділ «Теми з інших підручників» додано за іншими підручниками.':'Теми й типи завдань зібрано за змістом поширених підручників математики для 3 класу.'} Числа щоразу нові. Частина олімпіадних задач — за мотивами вступних олімпіад Math Madness, Міжнародного чемпіонату з розв’язування логічних задач і логічних завдань підручника (адаптовано). <a href="#" id="rst">Скинути прогрес</a></p>`;
  app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>openMod(b.dataset.m));
- app.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>({daily:startDaily,blitz:blitzMenu,fmap:()=>fmap(),short:()=>startTest(SHORTN),test:()=>startTest(TESTN)})[b.dataset.a]());
+ app.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>({daily:startDaily,rep:startRep,blitz:blitzMenu,fmap:()=>fmap(),short:()=>startTest(SHORTN),test:()=>startTest(TESTN)})[b.dataset.a]());
  app.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{LV=b.dataset.lv;prog._lvl=LV;save();home()});
  document.getElementById('rep').onclick=e=>{e.preventDefault();report(7)};
  document.getElementById('sch').onclick=e=>{e.preventDefault();schoolView()};
@@ -2541,13 +2542,23 @@ function startDaily(){const items=[];const el=MODS.filter(eligible);const pool=e
  const sc=m=>{const st=stOf(key(m.id));return (st.h.length?st.h.filter(x=>x).length/st.h.length:0.5)+Math.random()*0.08};
  const rest=pool.filter(m=>prog.sch[m.id]!='soon');const weak=(rest.length?rest:pool).map(m=>[sc(m),m]).sort((a,b)=>a[0]-b[0]).slice(0,6).map(x=>x[1]);let i=0;while(items.length<DAILYN){const m=weak[i++%weak.length];items.push({m,l:LV,g:pickFor(m,LV)})}
  S={view:'daily',items:SH(items.slice(0,DAILYN)),i:0,score:0};next()}
+/* «🔁 Повторення»: бліді медалі всіх рівнів (найстаріші першими, до 3 тем × скільки бракує до CONF підтверджень)
+   + задачі з черги помилок усіх рівнів (до 6). Вхід і з меню сайту: адреса з #repeat. */
+function repPale(){return Object.keys(prog.st).map(k=>{const st=prog.st[k];if(medalAge(st)!='pale')return null;const [id,l0]=k.split('~');const l=l0||'n';const m=MODS.find(x=>x.id==id);return m&&gensOf(m,l).length?{m,l,st}:null}).filter(Boolean).sort((a,b)=>(a.st.mt||0)-(b.st.mt||0))}
+function repErr(){return prog.errq.filter(e=>{const m=MODS.find(x=>x.id==e.m);return m&&gensOf(m,e.l)[e.g]})}
+function repN(){return repPale().length+repErr().length}
+function startRep(){const items=[];
+ repPale().slice(0,3).forEach(({m,l,st})=>{for(let t=0;t<Math.max(1,CONF-(st.cf||0));t++)items.push({m,l,g:pickFor(m,l),conf:true})});
+ SH(repErr()).slice(0,6).forEach(e=>items.push({m:MODS.find(x=>x.id==e.m),l:e.l,g:e.g,rep:true}));
+ if(!items.length){S={view:'rep0'};app.innerHTML=`<div class="qcard res"><div class="sc">🎉</div><p>Сьогодні повторювати нічого: бліді медалі й помилки відсутні.</p><div class="acts" style="justify-content:center"><button class="btn" id="hm">До тем</button></div></div>`;const b=document.getElementById('hm');b.onclick=home;b.focus();return}
+ S={view:'rep',items,i:0,score:0};next()}
 function schoolView(){S={view:'school'};const lab={'':'ще ні',soon:'🔜 скоро',done:'🏫 вивчено'};const row=m=>{const v=prog.sch[m.id]||'';return `<div class="srow"><span>${m.em} ${m.title}</span><span class="seg"><span class="lv${v?' on':''}" style="cursor:default">${lab[v]||v}</span></span></div>`};
  const groups=prog._view=='book'?[['Частина 1',MODS.filter(m=>(m.part||1)==1)],['Частина 2',MODS.filter(m=>m.part==2)],['Теми з інших підручників',MODS.filter(m=>m.part==3)]]:STRANDS.map(x=>[x[0],x[1].map(id=>MODS.find(m=>m.id==id)).filter(Boolean)]);
  app.innerHTML=`<div class="top"><button class="back" id="bk">← Усі теми</button><div class="mt">🏫 Що вже вивчили в школі<small>лише перегляд</small></div></div><div class="qcard"><p>Позначки ставлять батьки на батьківській сторінці${SCH_SRV?'':' (поки що не ставили — тут показано збережене на цьому пристрої)'}.</p><p><b>🏫 вивчено</b> — тема потрапляє в «Тренування дня» на повторення.<br><b>🔜 скоро</b> — «Тренування дня» дає з цієї теми прості завдання, щоб підготуватися до уроків.<br><b>ще ні</b> — тема потрапить у «Тренування дня», лише коли дитина сама її відкриє.</p>${groups.map(g=>`<h2 class="sec2">${g[0]}</h2>${g[1].map(row).join('')}`).join('')}</div>`;
  document.getElementById('bk').onclick=home;window.scrollTo(0,0)}
 function next(){
  let it;
- if(S.view=='test'||S.view=='daily'||S.view=='pcheck'){if(S.i>=S.items.length)return result();it=S.items[S.i]}
+ if(S.view=='test'||S.view=='daily'||S.view=='pcheck'||S.view=='rep'){if(S.i>=S.items.length)return result();it=S.items[S.i]}
  else{const m=S.mod;const due=prog.errq.find(e=>e.m==m.id&&e.l==LV&&e.wait<=0&&gensOf(m)[e.g]);
   if(due)it={m,l:LV,g:due.g,rep:true};else{const G=gensOf(m);let gi;do{gi=R(0,G.length-1)}while(G.length>1&&gi==S.last);it={m,l:LV,g:gi}}S.last=it.g}
  S.lastPick=null;S.ua=null;S.it=it;S.curMod=it.m;S.q=gensOf(it.m,it.l)[it.g]();S.att=0;S.done=false;S.t0=Date.now();render()}
@@ -2679,18 +2690,18 @@ function record(first){const it=S.it,mode=S.view;
  if(mode!='test'){const k=sk;const st=sst;st.h.push(first?1:0);if(st.h.length>WIN)st.h=st.h.slice(-WIN);st.n=(st.n||0)+1;if(!st.medal&&st.h.filter(x=>x).length>=NEED){st.medal=true;st.mt=Date.now();st.cf=0;st.chk=false;skarbEmit('medal',{l:it.l,m:it.m.id});if(prog.prio&&it.l=='n')delete prog.prio[it.m.id];if(mode=='mod')S.banner=true}else if(st.medal){if(medalAge(st)=='pale'){if(first){st.cf=(st.cf||0)+1;if(st.cf>=CONF){st.mt=Date.now();st.cf=0;S.conf=true;skarbEmit('retain',{l:it.l,m:it.m.id})}}else st.cf=0}else if(first&&st.h.filter(x=>x).length>=NEED)st.mt=Date.now()}
   prog.errq.forEach(e=>{if(e.l==it.l)e.wait--});
   const ex=prog.errq.find(e=>e.m==it.m.id&&e.l==it.l&&e.g==it.g);
-  if(first){if(ex){ex.need--;ex.wait=R(3,5);if(ex.need<=0){prog.errq=prog.errq.filter(e=>e!==ex);skarbEmit('fix',{l:it.l,m:it.m.id})}}}
+  if(first){if(ex){ex.need--;ex.wait=R(3,5);if(ex.need<=0){prog.errq=prog.errq.filter(e=>e!==ex);skarbEmit('fix',{l:it.l,m:it.m.id,g:it.g})}}}
   else{if(ex){ex.need=2;ex.wait=R(3,5)}else prog.errq.push({m:it.m.id,l:it.l,g:it.g,need:2,wait:R(3,5)})}
   if(prog.errq.length>60)prog.errq=prog.errq.slice(-60)}
  skarbStep(it,first,sst,wasM);
  const ms=Math.min(Date.now()-S.t0,300000);if(S.q&&S.q.fact)fUpdate(S.q.fact[0],S.q.fact[1],first,ms);
- logEv({t:Date.now(),d:today(),m:it.m.id,l:it.l,g:it.g,k:{mod:'m',daily:'d',pcheck:'p',test:S.n==TESTN?'t':'s'}[mode],r:it.rep?1:0,f:first?1:0,ms,q:plain(S.q.html).slice(0,110),u:(S.ua||userAns()).slice(0,40),c:rightAns().slice(0,40)});
+ logEv({t:Date.now(),d:today(),m:it.m.id,l:it.l,g:it.g,k:{mod:'m',daily:'d',rep:'r',pcheck:'p',test:S.n==TESTN?'t':'s'}[mode],r:it.rep?1:0,f:first?1:0,ms,q:plain(S.q.html).slice(0,110),u:(S.ua||userAns()).slice(0,40),c:rightAns().slice(0,40)});
  save()}
 
 function finish(ok){S.done=true;const q=S.q;const first=ok&&S.att==0;
  if(ok)fb('ok',`✓ ${P(PRAISE)}${first?'':' <span class="tip">(з другої спроби — не зараховано)</span>'} <span class="tip">${q.explain}</span>`);
  else fb('bad',`Правильна відповідь показана${q.kind=='draw'?' зеленим пунктиром':''}. ${q.explain}${S.view!='test'?' <span class="tip">🔁 Ця задача ще повернеться з іншими числами.</span>':''}`);
- if(S.view=='test'||S.view=='daily'||S.view=='pcheck'){if(first)S.score++;S.i++}
+ if(S.view=='test'||S.view=='daily'||S.view=='pcheck'||S.view=='rep'){if(first)S.score++;S.i++}
  record(first);
  if(S.view=='mod'&&!S.banner&&stOf(key(S.curMod.id)).medal){S.extra=(S.extra||0)+1;if(S.extra>=10){S.offer=true;S.extra=0}}
  if(S.view=='mod'){const k=key(S.curMod.id),st=stOf(k);const c=document.getElementById('cnt');if(c)c.textContent=(st.medal?'🏅 ':'')+'✓ '+okLast(k)+' / '+st.h.length}
@@ -2711,7 +2722,7 @@ function result(){if(S.view=='pcheck')return pResult();const s=S.score,n=S.items
  const msg=['Варто ще потренуватися — помилки повернуться на повторення.','Непогано! Потренуй теми, де були помилки.','Добре! Ще трішки — і буде відмінно.','Відмінно! Ти добре знаєш цей матеріал.'][st];
  const dq=prog.errq.filter(e=>e.l==LV).length;
  app.innerHTML=`<div class="qcard res"><div class="stars">${'⭐'.repeat(st)}${'☆'.repeat(3-st)}</div><div class="sc">${s} / ${n}</div><p>З першої спроби. ${msg}</p>${dq?`<p class="tip">🔁 На повторення чекає ${pl(dq,['задача','задачі','задач'])}.</p>`:''}${S.view=='daily'&&prog.daily&&prog.daily.streak>1?`<p>🔥 ${prog.daily.streak} дн. поспіль!</p>`:''}<div class="acts" style="justify-content:center"><button class="btn" id="ag">Ще раз</button><button class="btn sec" id="hm">До тем</button></div></div>`;
- const v=S.view,nn=S.n;document.getElementById('ag').onclick=()=>v=='daily'?startDaily():startTest(nn);document.getElementById('ag').focus();document.getElementById('hm').onclick=home}
+ const v=S.view,nn=S.n;document.getElementById('ag').onclick=()=>v=='daily'?startDaily():v=='rep'?startRep():startTest(nn);document.getElementById('ag').focus();document.getElementById('hm').onclick=home}
 
 /* ---------- multiplication facts: per-fact speed tracking (v10) ---------- */
 const FMAX=20,THR_C=3000,THR_X=6000;
@@ -2814,7 +2825,9 @@ async function report(days){S={view:'report'};app.innerHTML='<div class="qcard">
  <p class="tip">Час — від показу задачі до відповіді (не більше 3 хв на задачу). ${src=='local'?'Хмарне сховище недоступне в цьому перегляді, тому звіт — лише з цього браузера.':''}</p></div><div class="keys">Esc — до тем</div>`;
  document.getElementById('bk').onclick=home;app.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>report(+b.dataset.d))}
 
-home();
+/* Вхід з меню сайту «🔁 Повторення дня»: адреса з #repeat відкриває одразу повторення. */
+function repRoute(){if(location.hash!='#repeat')return false;try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}startRep();return true}
+window.addEventListener('hashchange',repRoute);if(!repRoute())home();
 
 /* ---------- skarbnychka: events for the shared wallet ---------- */
 /* Тренажер НЕ рахує монет. Він лише записує події в чергу 'skarb-outbox' (спільну для всіх предметів на одному сайті)

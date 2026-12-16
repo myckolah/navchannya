@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="progress.js"></script>
 <title>Скарбничка</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
@@ -34,6 +35,7 @@ input{font:inherit;font-size:20px;padding:12px;border:2px solid var(--line);bord
 <body>
 <div class="wrap" id="app"><p class="mut">Завантаження…</p></div>
 <script src="skarb.js"></script>
+<script src="names.js"></script>
 <script>
 const SUBJECTS = [
   {em:'🔢', t:'Математика', href:'Математика 3 клас — тренажер.html'},
@@ -76,7 +78,7 @@ async function load(){
   try { s = await Skarb.state(); }
   catch (e) {
     if (Skarb.isUnpaired(e)) { Skarb.forget(); return pairView('Пристрій відв’язано. Потрібен новий код.'); }
-    app.innerHTML = `<h1>💰 Скарбничка</h1><div class="card">Немає зв’язку з сервером. Спробуй пізніше — усе, що ти зробив у предметах, збережено і відправиться само.</div>`+subjHtml();
+    app.innerHTML = `<h1>💰 Скарбничка</h1><div class="card">Немає зв’язку з сервером. Спробуй пізніше — усе, що ти зробив у предметах, збережено і відправиться само.</div>`+repeatHtml()+subjHtml();
     return;
   }
   render(s);
@@ -91,6 +93,33 @@ function schoolMark(x){
   const k = SEC_KEY[x.t], v = k && c.ukr ? c.ukr[k] : '';
   return v === 'done' ? '<span class="small" style="display:block">🏫 вивчили в школі</span>' : v === 'soon' ? '<span class="small" style="display:block">🔜 скоро в школі</span>' : '';
 }
+/* «🔁 Повторення дня» — з того, що тренажери зберегли на цьому пристрої (progress.js підтягує й з інших пристроїв дитини).
+   Бліді медалі математики (21+ дн. від mt), бліді уроки української (21+ дн. від <розділ>-age), черги помилок.
+   Найстаріші першими, до REP_MAX пунктів (≈10–15 хв). */
+const REP_MAX = 6, DAY = 864e5;
+function lsJ(k, d){ try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
+function repeatItems(){
+  const now = Date.now(), N = window.SKARB_NAMES || {math:{}, ukr:{}}, items = [];
+  const MATH = SUBJECTS.find(x => x.t === 'Математика');
+  const mp = lsJ('m3p50', {}); const st = mp.st || {};
+  const pale = Object.keys(st).filter(k => st[k] && st[k].medal && st[k].mt && now - st[k].mt >= 21*DAY);
+  if (pale.length) { const old = Math.min(...pale.map(k => st[k].mt));
+    const names = pale.slice(0, 3).map(k => { const m = (N.math || {})[k.split('~')[0]] || {}; return m.t || k; });
+    items.push({age: old, em:'🔢', t:'Математика: бліді медалі — ' + pale.length, sub: names.join(', ') + (pale.length > 3 ? '…' : ''), href: encodeURI(MATH.href) + '#repeat'}); }
+  const me = (mp.errq || []).length;
+  if (me) items.push({age: now, em:'🔢', t:'Математика: помилки на повторення — ' + me, sub:'', href: encodeURI(MATH.href) + '#repeat'});
+  for (const x of SUBJECTS) { const k = SEC_KEY[x.t]; if (!k) continue;
+    const pr = lsJ(k, {}), ag = lsJ(k + '-age', {}), eq = lsJ(k + '-errq', []), sn = ((N.ukr || {})[k] || {});
+    for (const id of Object.keys(pr)) { const s = pr[id]; if (!(s > 0) || !ag[id] || now - ag[id] < 21*DAY) continue;
+      items.push({age: ag[id], em:'📝', t:'«' + ((sn.l && sn.l[id]) || id) + '»', sub: x.t + ' · коротке повторення, 5 вправ', href: encodeURI(x.href) + '?repeat=' + encodeURIComponent(id)}); }
+    if (eq.length) items.push({age: now - 1, em:'📝', t: x.t + ': помилки на повторення — ' + eq.length, sub:'', href: encodeURI(x.href) + '?repeat=errq'});
+  }
+  return items.sort((a, b) => a.age - b.age);
+}
+function repeatHtml(){
+  const it = repeatItems(), shown = it.slice(0, REP_MAX);
+  return `<h2>🔁 Повторення дня</h2><div class="card list" id="rep">${shown.length ? shown.map(r => `<div><a href="${r.href}" style="text-decoration:none;color:inherit;display:block;flex:1"><b>${r.em} ${E(r.t)}</b>${r.sub ? `<span class="small mut" style="display:block">${E(r.sub)}</span>` : ''}</a><span class="small mut">→</span></div>`).join('') + (it.length > REP_MAX ? `<div class="small mut">ще ${it.length - REP_MAX} — завтра</div>` : '') : '<div>Сьогодні повторювати нічого 🎉</div>'}</div>`;
+}
 function subjHtml(){
   return `<h2>Предмети</h2><div class="grid subj">${SUBJECTS.map(x=>`<div class="card"><a href="${encodeURI(x.href)}"><span class="em">${x.em}</span><b style="display:block">${x.n?E(x.n)+(x.n.includes('.')?' ':'. '):''}${E(x.t)}</b>${x.p?`<span class="small mut" style="display:block">${E(x.p)}</span>`:''}${schoolMark(x)}</a></div>`).join('')}</div>`;
 }
@@ -101,10 +130,12 @@ function render(s){
   const toCheap = cheap ? Math.max(0, cheap.price - bal) : null;
   app.innerHTML = `<h1>💰 Скарбничка</h1>
   <div class="card"><div class="bal"><span class="c">🪙</span><span class="n">${bal}</span></div>
-   <div class="mut small" style="margin-top:6px">Сьогодні за навчання: ${Skarb.coins(s.today)} з ${E(s.cap)} (далі монети теж ідуть, але повільніше)</div>
+   <div class="mut small" style="margin-top:6px">Сьогодні за навчання: ${Skarb.coins(s.today)} з денної стелі ${E(s.cap)}${Number(s.today) >= Number(s.cap) ? ' — стелю досягнуто' : ''}; далі кожна монета ×${E(String(s.over != null ? s.over : 0.25).replace('.', ','))}${s.over != null && Number(s.over) === 0.25 ? ' (чверть)' : ''}. Читання в стелю не входить.</div>
+   ${s.cap ? `<div class="bar" title="денна стеля"><i style="width:${Math.min(100, Number(s.today)/Number(s.cap)*100)}%;background:#0f7a6c"></i></div>` : ''}
    ${cheap ? (toCheap>0 ? `<div class="small" style="margin-top:8px">До скрині «${E(cheap.name)}» ще ${toCheap} 🪙</div><div class="bar"><i style="width:${Math.min(100,bal/cheap.price*100)}%"></i></div>` : `<div class="ok" style="margin-top:8px;font-weight:900">Можна відкрити скриню! 🎉</div>`) : ''}
    ${s.reading_pending ? `<div class="small" style="margin-top:8px">⏳ ${E(s.reading_pending)} хв читання чекають перевірки тата чи мами</div>` : ''}
   </div>
+  ${repeatHtml()}
   ${(s.reading_retry||[]).map(r=>`<div class="card" style="margin-top:10px;border-color:#f2c879">🔁 Доповни переказ: «${E(r.book)}» ${r.comment?`<div class="small mut">${E(r.comment)}</div>`:''}<a class="btn sec" style="display:inline-block;margin-top:8px;text-decoration:none" href="chytannya.html?retry=${E(r.id)}">Доповнити</a></div>`).join('')}
   <h2>Скрині</h2><div class="grid">${(s.tiers||[]).map(t=>`<div class="card chest"><div class="em">${CHEST_EM[t.tier]||'🎁'}</div><b>${E(t.name)}</b>
      <div>${E(t.price)} 🪙</div><div class="mut small">${t.left>0?'усередині сюрпризів: '+t.left:'поки порожня — скоро поповнення'}</div>
