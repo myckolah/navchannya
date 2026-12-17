@@ -6,7 +6,7 @@
      ні монет, ні зірок, ні медалей дитині не додається. Закрили вкладку — копія зникла. */
 (function () {
   var URL_ = 'https://dpqhimgevgugylzyetro.supabase.co', KEY = 'sb_publishable_7EkJF6pQXSUJOMivVo2FjQ_mp8IMVjA';
-  var RX = /^(m3p50|m3ev|skarb-paid|[a-z0-9-]{1,30}-v[0-9]+(-errq|-age)?)$/;   /* ключі прогресу тренажерів (зірки, черга помилок, вік зірок) + оплачені зірки */
+  var RX = /^(m3p50|m3ev|skarb-paid|[a-z0-9-]{1,30}-v[0-9]+(-errq|-age|-win)?)$/;   /* ключі прогресу тренажерів (зірки, черга помилок, вік зірок) + оплачені зірки */
   var ls; try { ls = window.localStorage; } catch (e) { return; }
   if (!ls) return;
   var parent = false;
@@ -89,6 +89,7 @@
      - зірки української разом із їхнім віком (-age) → по уроку після старіння: більше зірок, за рівних — пізніше підтвердження;
      - оплачені зірки (skarb-paid) → по кожному уроку запис із новішою подією (спад dec / ★★★ t3 / оплата ti), m3 — «або»;
      - позначки школи (load_school) → у localStorage['skarb-school'], зміна теж дає одне перезавантаження;
+     - вікно зірок ЯДС (-win) → по уроку запис із пізнішим t (той пристрій, де урок проходили останнім);
      - черга помилок і журнал подій → серверні, якщо тут з останнього надсилання нічого не змінилось, інакше тутешні.
      Якщо щось узято і відповідь прийшла швидко (до 4 с) — сторінка один раз перезавантажується, щоб тренажер це показав.
      Якщо відповідь запізнилась — нічого не пишемо (тренажер уже працює), зведемо при наступному відкритті. */
@@ -102,6 +103,11 @@
           else if (typeof a[x] === 'number' && typeof b[x] === 'number' && b[x] > a[x]) { a[x] = b[x]; ch = true; }
         }
         return ch ? JSON.stringify(a) : mine;      /* без змін — рядок тутешній, щоб не перезавантажувати даремно */
+      }
+      if (/-v[0-9]+-win$/.test(k)) {         /* вікно ЯДС: {урок:{a,t}} → по уроку пізніший t */
+        var wa = JSON.parse(mine) || {}, wb = JSON.parse(theirs) || {}, wc = false, y, ta, tb;
+        for (y in wb) { tb = (wb[y] && wb[y].t) || 0; ta = (wa[y] && wa[y].t) || 0; if (!(y in wa) || tb > ta) { wa[y] = wb[y]; wc = true; } }
+        return wc ? JSON.stringify(wa) : mine;
       }
       if (k === 'm3p50') return mergeMath(mine, theirs);
       if (k === 'skarb-paid') return mergePaid(mine, theirs);
@@ -262,7 +268,7 @@
           if (loc != null && h(loc) === hs) { sent[k] = hs; return; }
           var val;
           if (loc == null) val = srv;
-          else if (k === 'm3p50' || k === 'skarb-paid') val = merge(k, loc, srv);   /* зірки/медалі не губляться */
+          else if (k === 'm3p50' || k === 'skarb-paid' || /-v[0-9]+-win$/.test(k)) val = merge(k, loc, srv);   /* зірки/медалі не губляться */
           else val = sent[k] === h(loc) ? srv : loc;                             /* -errq, m3ev */
           if (h(val) === h(loc || '')) return;
           if (val === srv) sent[k] = hs;                                          /* інакше зведене піде на сервер як зміна */
