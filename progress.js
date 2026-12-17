@@ -208,9 +208,9 @@
     for (x in b) if (typeof b[x] === 'number' && !(a[x] >= b[x])) { a[x] = b[x]; ch = true; }
     return ch ? JSON.stringify(a) : mine;
   }
-  /* «Що вже вивчили в школі»: позначки батьків із сервера → localStorage['skarb-school'] = {math, ukr, at}.
+  /* «Що вже вивчили в школі»: позначки батьків із сервера → localStorage['skarb-school'] = {math, ukr, yds, at}.
      null для предмета = батьки ще не задавали; тоді тренажер лишає свої старі позначки. */
-  function schoolOf(x) { try { var o = JSON.parse(x || 'null'); return o ? JSON.stringify({ math: o.math || null, ukr: o.ukr || null }) : null; } catch (e) { return null; } }
+  function schoolOf(x) { try { var o = JSON.parse(x || 'null'); return o ? JSON.stringify({ math: o.math || null, ukr: o.ukr || null, yds: o.yds || null }) : null; } catch (e) { return null; } }
   function pull() {
     if (dead || typeof fetch !== 'function') { pulled = true; return; }
     var rpc = function (name) {
@@ -228,9 +228,9 @@
         var late = Date.now() - t0 > 4000;      /* запізно — прогрес і перезавантаження не чіпаємо, щоб не заважати тренажеру */
         var touched = false;
         if (sch && typeof sch === 'object') {
-          var nv = JSON.stringify({ math: sch.math || null, ukr: sch.ukr || null });
+          var nv = JSON.stringify({ math: sch.math || null, ukr: sch.ukr || null, yds: sch.yds || null });
           if (schoolOf(ls.getItem('skarb-school')) !== nv) {
-            try { ls.setItem('skarb-school', JSON.stringify({ math: sch.math || null, ukr: sch.ukr || null, at: Date.now() })); if (!late) touched = true; } catch (e) {}
+            try { ls.setItem('skarb-school', JSON.stringify({ math: sch.math || null, ukr: sch.ukr || null, yds: sch.yds || null, at: Date.now() })); if (!late) touched = true; } catch (e) {}
           }
         }
         var guard = 'skarb-pv-reload';

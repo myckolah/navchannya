@@ -226,11 +226,11 @@ async function learnStats(days){
   const ev = await fetchAll(() => sb.from('events').select('t,day,subj,type,payload,coins,device_id').gte('day', since).order('t'));
   const rd = await fetchAll(() => sb.from('reading').select('started_at,minutes,status,coins').gte('started_at', since));
   const lg = await fetchAll(() => sb.from('ledger').select('at,amount,kind').gte('at', since));
-  const o = {math:{min:0,c:0}, ukr:{min:0,c:0}, read:{min:0,c:0}, bonus:0, days:new Set()};
+  const o = {math:{min:0,c:0}, ukr:{min:0,c:0}, yds:{min:0,c:0}, read:{min:0,c:0}, bonus:0, days:new Set()};
   const last = {};
   for (const e of ev) { o.days.add(e.day); const s = o[e.subj]; if (!s) continue; s.c += Number(e.coins)||0;
     if (e.subj === 'math') { const p = last[e.device_id]; const t = new Date(e.t).getTime(); if (p && t - p < 300000) s.min += (t - p)/60000; last[e.device_id] = t; }
-    if (e.subj === 'ukr' && ['lesson','quick','repeat_done'].includes(e.type)) s.min += ((e.payload||{}).ms||0)/60000; }
+    if ((e.subj === 'ukr' || e.subj === 'yds') && ['lesson','quick','repeat_done'].includes(e.type)) s.min += ((e.payload||{}).ms||0)/60000; }
   for (const r of rd) if (['approved','partial','auto'].includes(r.status)) { o.read.min += r.minutes||0; o.read.c += Number(r.coins)||0; o.days.add(new Date(r.started_at).toLocaleDateString('sv-SE',{timeZone:'Europe/Kyiv'})); }
   for (const l of lg) if (l.kind === 'bonus') o.bonus += Number(l.amount)||0;
   return o;
@@ -238,10 +238,10 @@ async function learnStats(days){
 const perMin = s => s.min >= 1 ? money(s.c / s.min) : '—';
 async function economy(box){
   let o, t; try { o = await learnStats(14); t = (await sb.from('tiers').select('*').order('sort')).data || []; } catch (e) { box.innerHTML = `<div class="err">${E(e.message)}</div>`; return; }
-  const tot = o.math.c + o.ukr.c + o.read.c + o.bonus, act = Math.max(1, o.days.size), perDay = tot/14, perAct = tot/act;
-  box.innerHTML = `<b>Економіка за 14 днів</b><p class="small mut" style="margin:6px 0">Зароблено ${money(tot)} 🪙 (математика ${money(o.math.c)}, українська ${money(o.ukr.c)}, читання ${money(o.read.c)}, бонуси ${money(o.bonus)}). Днів із заняттями: ${o.days.size}. У середньому ${money(perDay)} 🪙 на календарний день, ${money(perAct)} — на день із заняттями.</p>
+  const tot = o.math.c + o.ukr.c + o.yds.c + o.read.c + o.bonus, act = Math.max(1, o.days.size), perDay = tot/14, perAct = tot/act;
+  box.innerHTML = `<b>Економіка за 14 днів</b><p class="small mut" style="margin:6px 0">Зароблено ${money(tot)} 🪙 (математика ${money(o.math.c)}, українська ${money(o.ukr.c)}, ЯДС ${money(o.yds.c)}, читання ${money(o.read.c)}, бонуси ${money(o.bonus)}). Днів із заняттями: ${o.days.size}. У середньому ${money(perDay)} 🪙 на календарний день, ${money(perAct)} — на день із заняттями.</p>
     <table><tr><th>Скриня</th><th>Ціна</th><th>Днів до неї (у середньому)</th></tr>${t.map(x=>`<tr><td>${E(x.name)}</td><td>${x.price} 🪙</td><td>${perDay > 0 ? money(x.price/perDay) : '—'}</td></tr>`).join('')}</table>
-    <p class="small mut" style="margin:6px 0 0">Монет за хвилину: математика ${perMin(o.math)}, українська ${perMin(o.ukr)}, читання ${perMin(o.read)}. Орієнтир — близько 1,5 (≈15 монет за 10 хв зосередженої роботи).</p>`;
+    <p class="small mut" style="margin:6px 0 0">Монет за хвилину: математика ${perMin(o.math)}, українська ${perMin(o.ukr)}, ЯДС ${perMin(o.yds)}, читання ${perMin(o.read)}. Орієнтир — близько 1,5 (≈15 монет за 10 хв зосередженої роботи).</p>`;
 }
 async function rates(){
   const { data: r } = await sb.from('rates').select('*').order('key'); const { data: t } = await sb.from('tiers').select('*').order('sort');
@@ -268,8 +268,26 @@ const TRAINERS = [
   ['🏃 5.4 Дієслово','Дієслово — інтерактивне навчання (3 клас).html',['diieslovo-v1']],
   ['🔗 5.5 Службові слова. Вигук','Службові частини мови і вигук — інтерактивне навчання (3 клас).html',['sluzhbovi-vyhuk-v1']],
   ['📝 6. Словосполучення і речення','Словосполучення і речення — інтерактивне навчання (3 клас).html',['rechennia-v1']],
-  ['📄 7. Текст','Текст — інтерактивне навчання (3 клас).html',['tekst-v1']]
+  ['📄 7. Текст','Текст — інтерактивне навчання (3 клас).html',['tekst-v1']],
+  ['🔎 1. Школа і безпека','Школа і безпека — Я досліджую світ (3 клас).html',['yds-shkola-bezpeka-v1']],
+  ['🔎 2. Сім’я і дім','Родина і дім — Я досліджую світ (3 клас).html',['yds-simia-dim-v1']],
+  ['🔎 3. Як досліджують природу','Дослідження природи — Я досліджую світ (3 клас).html',['yds-doslidzhennia-v1']],
+  ['🔎 4. Речовини, вода, повітря','Речовини вода і повітря — Я досліджую світ (3 клас).html',['yds-rechovyny-voda-v1']],
+  ['🔎 5. Гірські породи і ґрунт','Гірські породи і ґрунт — Я досліджую світ (3 клас).html',['yds-porody-grunt-v1']],
+  ['🔎 6. Рослини','Рослини — Я досліджую світ (3 клас).html',['yds-roslyny-v1']],
+  ['🔎 7. Тварини','Тварини — Я досліджую світ (3 клас).html',['yds-tvaryny-v1']],
+  ['🔎 8. Інформація і комп’ютер','Інформатика 1 — Я досліджую світ (3 клас).html',['yds-informatyka-1-v1']],
+  ['🔎 9. Гриби, бактерії, угруповання','Гриби і угруповання — Я досліджую світ (3 клас).html',['yds-hryby-uhrupovannia-v1']],
+  ['🔎 10. Людина і природа','Людина і природа — Я досліджую світ (3 клас).html',['yds-liudyna-pryroda-v1']],
+  ['🔎 11. Матеріали і техніка','Матеріали і техніка — Я досліджую світ (3 клас).html',['yds-materialy-tekhnika-v1']],
+  ['🔎 12. Організм людини','Організм людини — Я досліджую світ (3 клас).html',['yds-orhanizm-v1']],
+  ['🔎 13. Я і мої можливості','Я і мої можливості — Я досліджую світ (3 клас).html',['yds-mozhlyvosti-v1']],
+  ['🔎 14. Я серед людей','Я серед людей — Я досліджую світ (3 клас).html',['yds-sered-liudei-v1']],
+  ['🔎 15. Україна і світ','Україна і світ — Я досліджую світ (3 клас).html',['yds-ukraina-svit-v1']],
+  ['🔎 16. Тексти, презентації, алгоритми','Інформатика 2 — Я досліджую світ (3 клас).html',['yds-informatyka-2-v1']]
 ];
+/* Предмет за ключем розділу: yds-… — «Я досліджую світ», решта — українська. */
+const SUBJ_OF = k => String(k||'').startsWith('yds-') ? 'yds' : 'ukr';
 async function aschild(){
   const { data, error } = await sb.from('progress').select('device_id,key,updated_at,devices(name)').order('updated_at', {ascending:false});
   if (error) { errView(error); return; }
@@ -305,7 +323,7 @@ function schoolTopics(sj){
   const N = window.SKARB_NAMES || {};
   if (sj === 'math') { const M = N.math || {}; return (N.mathOrder || Object.keys(M)).map(id => { const m = M[id] || {};
     return { id, label: (m.em ? m.em + ' ' : '') + (m.t || id), pages: m.pages || '', part: m.part || 1, start: (m.start == null ? null : m.start) }; }); }
-  return TRAINERS.slice(1).map(([t, , keys]) => { const u = (N.ukr || {})[keys[0]] || {};
+  return TRAINERS.slice(1).filter(x => SUBJ_OF(x[2][0]) === sj).map(([t, , keys]) => { const u = (N[sj] || {})[keys[0]] || {};
     return { id: keys[0], label: t, pages: u.p || '', part: u.part || null, start: (u.start == null ? null : u.start) }; });
 }
 function schoolAuto(t, page, soonP){
@@ -328,7 +346,7 @@ async function schooltab(){
   const [{ data, error }, rt] = await Promise.all([sb.from('school').select('subj,item,status,val,manual'), sb.from('rates').select('key,value').eq('key', 'school.soon_pages')]);
   if (error) { errView(error); return; }
   const soonP = rt && rt.data && rt.data[0] ? Number(rt.data[0].value) : 10;
-  const rows = data || [], st = {math:{}, ukr:{}}, set = {math:false, ukr:false}, page = {math:{}, ukr:{}};
+  const rows = data || [], st = {math:{}, ukr:{}, yds:{}}, set = {math:false, ukr:false, yds:false}, page = {math:{}, ukr:{}, yds:{}};
   rows.forEach(r => { if (r.item === '*') set[r.subj] = true; else if (r.status === 'page') page[r.subj][+r.item.slice(5)] = r.val; else st[r.subj][r.item] = r; });
   const LBL = [['','ще ні'],['soon','🔜 скоро'],['done','🏫 вивчено']];
   const row = (sj, t) => { const r = st[sj][t.id]; const v = r ? (r.status === 'none' ? '' : r.status) : '';
@@ -340,12 +358,13 @@ async function schooltab(){
   const groups = sj => { const T = schoolTopics(sj); let h = '';
     for (const p of [1, 2]) { h += pageBox(sj, p) + T.filter(t => t.part === p).map(t => row(sj, t)).join(''); }
     const other = T.filter(t => !(t.part === 1 || t.part === 2));
-    if (other.length) h += `<div style="margin:10px 0 4px"><b>Теми з інших підручників</b> <span class="small mut">— лише вручну</span></div>` + other.map(t => row(sj, t)).join('');
+    if (other.length) h += `<div style="margin:10px 0 4px"><b>${sj === 'math' ? 'Теми з інших підручників' : 'Інформатика (сторінки розкидані по книжці)'}</b> <span class="small mut">— лише вручну</span></div>` + other.map(t => row(sj, t)).join('');
     return h; };
   const notSet = `<p class="small mut">Ще не задавали — тренажер на пристроях дитини поки що використовує свої старі позначки. Перша ваша позначка стане головною для всіх пристроїв.</p>`;
   tab().innerHTML = `<div class="card"><b>Що вже вивчили в школі</b><p class="small mut" style="margin:6px 0 0">Вкажіть, до якої сторінки дійшли в школі, — теми, що почалися раніше, стануть <b>🏫 вивчено</b>, а ті, що почнуться в найближчі ${soonP} сторінок, — <b>🔜 скоро</b>. Будь-яку тему можна перевизначити вручну. Тренажери дитини беруть позначки при наступному відкритті (з інтернетом).</p></div>`
     + `<div class="card"><b>🔢 Математика</b>${set.math ? '' : notSet}${groups('math')}</div>`
-    + `<div class="card"><b>📝 Українська мова — розділи</b>${set.ukr ? '' : notSet}${groups('ukr')}</div><div class="small mut" id="scm"></div>`;
+    + `<div class="card"><b>📝 Українська мова — розділи</b>${set.ukr ? '' : notSet}${groups('ukr')}</div>`
+    + `<div class="card"><b>🔎 Я досліджую світ — розділи</b>${set.yds ? '' : notSet}${groups('yds')}</div><div class="small mut" id="scm"></div>`;
   const msg = t => { const m = document.getElementById('scm'); if (m) m.textContent = t; };
   const lock = on => tab().querySelectorAll('button,input').forEach(x => x.disabled = on);
   const star = sj => sb.from('school').upsert({subj: sj, item: '*', status: 'set', updated_at: new Date().toISOString()});
@@ -396,35 +415,36 @@ async function knowledge(){
     let fresh = 0, pale = 0, stars = 0, lost = 0;
     for (const [id, s] of Object.entries(pr)) { if (!(s > 0)) continue; stars += s; (ag[id] && now - ag[id] >= 21*D) ? pale++ : fresh++; }
     for (const [pk, p] of Object.entries(paid)) if (pk.startsWith(k + '/') && p && p.dec) lost++;
-    return {t, fresh, pale, stars, lost, eq: eq.length, at: last[k] && last[k].updated_at}; });
+    return {t, s: SUBJ_OF(k), fresh, pale, stars, lost, eq: eq.length, at: last[k] && last[k].updated_at}; });
   const row = (n, s) => `<tr><td>${n}</td><td>${money(s.min)} хв</td><td>${money(s.c)} 🪙</td><td>${perMin(s)}</td></tr>`;
-  tab().innerHTML = `<div class="card"><b>Час і монети</b><table><tr><th></th><th colspan="3">7 днів</th></tr>${row('🔢 Математика', s7.math)}${row('📝 Українська', s7.ukr)}${row('📚 Читання', s7.read)}</table>
-      <table style="margin-top:8px"><tr><th></th><th colspan="3">14 днів</th></tr>${row('🔢 Математика', s14.math)}${row('📝 Українська', s14.ukr)}${row('📚 Читання', s14.read)}</table>
+  tab().innerHTML = `<div class="card"><b>Час і монети</b><table><tr><th></th><th colspan="3">7 днів</th></tr>${row('🔢 Математика', s7.math)}${row('📝 Українська', s7.ukr)}${row('🔎 ЯДС', s7.yds)}${row('📚 Читання', s7.read)}</table>
+      <table style="margin-top:8px"><tr><th></th><th colspan="3">14 днів</th></tr>${row('🔢 Математика', s14.math)}${row('📝 Українська', s14.ukr)}${row('🔎 ЯДС', s14.yds)}${row('📚 Читання', s14.read)}</table>
       <p class="small mut">Колонки: хвилини, монети, монет за хвилину. Час математики — за проміжками між відповідями (до 5 хв), української — тривалість уроків і повторень.</p></div>
     <div class="card" style="margin-top:12px"><b>🔢 Медалі з математики</b>${last.m3p50 ? `<span class="small mut"> · знімок ${E(new Date(last.m3p50.updated_at).toLocaleString('uk-UA'))}</span>` : ''}
       <table><tr><th>Рівень</th><th>🏅 свіжі</th><th>🕰 бліді</th><th>у роботі, без медалі</th></tr>${['n','h','o'].map(l => { const a = mt[l] || {fresh:0, pale:0, work:0}; return `<tr><td>${lvN[l]}</td><td>${a.fresh}</td><td>${a.pale}</td><td>${a.work}</td></tr>`; }).join('')}</table>
       <p class="small mut">Медаль знімається через 42 дні без підтвердження — тоді тема знову «у роботі». На повторення в черзі: ${(mp.errq||[]).length}.</p></div>
-    <div class="card" style="margin-top:12px"><b>📝 Зірки з української</b><table><tr><th>Розділ</th><th>⭐ зірок</th><th>уроків свіжих</th><th>🕰 блідих</th><th>згасало</th><th>🔁 помилок</th></tr>${ukr.map(u => `<tr><td>${E(u.t)}</td><td>${u.stars}</td><td>${u.fresh}</td><td>${u.pale}</td><td>${u.lost}</td><td>${u.eq}</td></tr>`).join('')}</table>
+    <div class="card" style="margin-top:12px"><b>📝 Зірки з української</b><table><tr><th>Розділ</th><th>⭐ зірок</th><th>уроків свіжих</th><th>🕰 блідих</th><th>згасало</th><th>🔁 помилок</th></tr>${ukr.filter(u => u.s !== 'yds').map(u => `<tr><td>${E(u.t)}</td><td>${u.stars}</td><td>${u.fresh}</td><td>${u.pale}</td><td>${u.lost}</td><td>${u.eq}</td></tr>`).join('')}</table></div>
+    <div class="card" style="margin-top:12px"><b>🔎 Зірки з «Я досліджую світ»</b><table><tr><th>Розділ</th><th>⭐ зірок</th><th>уроків свіжих</th><th>🕰 блідих</th><th>згасало</th><th>🔁 помилок</th></tr>${ukr.filter(u => u.s === 'yds').map(u => `<tr><td>${E(u.t)}</td><td>${u.stars}</td><td>${u.fresh}</td><td>${u.pale}</td><td>${u.lost}</td><td>${u.eq}</td></tr>`).join('')}</table>
       <p class="small mut">Бліді — 21+ день без повтору; «згасало» — уроки, де через 42 дні зникала зірка. Дані — найсвіжіші знімки з пристроїв дитини (з’являються, коли дитина відкриває тренажер).</p></div>`;
 }
 
 /* ---------- Журнал ---------- */
 /* ---------- Журнал: які уроки й коли (події з тренажерів + читання) ---------- */
-const NAMES = window.SKARB_NAMES || {math:{}, ukr:{}, lv:{}};
+const NAMES = window.SKARB_NAMES || {math:{}, ukr:{}, yds:{}, lv:{}};
 const hm = t => new Date(t).toLocaleTimeString('uk-UA', {hour:'2-digit', minute:'2-digit'});
 const dur = ms => { const s = Math.round((ms||0)/1000); return s >= 60 ? Math.floor(s/60) + ' хв' + (s%60 ? ' ' + s%60 + ' с' : '') : s + ' с'; };
 const span = (a, b) => hm(a) === hm(b) ? hm(a) : hm(a) + '–' + hm(b);
 const RST = {pending:'чекає перевірки', approved:'зараховано', partial:'частково', retry:'хай доповнить', rejected:'не зараховано', auto:'автозарахування'};
 async function fetchAll(q){ const out = []; for (let i = 0; i < 20; i++) { const { data, error } = await q().range(i*1000, i*1000+999); if (error) throw error; out.push(...(data||[])); if (!data || data.length < 1000) break; } return out; }
-function secName(k){ const s = NAMES.ukr[k] || {}; return (s.n ? s.n + (String(s.n).includes('.') ? ' ' : '. ') : '') + (s.t || k || ''); }
-function lessonName(k, l){ const s = NAMES.ukr[k] || {}; return (s.l && s.l[l]) || l || ''; }
+function secName(k){ const s = (NAMES[SUBJ_OF(k)] || {})[k] || {}; return (s.n ? s.n + (String(s.n).includes('.') ? ' ' : '. ') : '') + (s.t || k || ''); }
+function lessonName(k, l){ const s = (NAMES[SUBJ_OF(k)] || {})[k] || {}; return (s.l && s.l[l]) || l || ''; }
 function activityRows(ev, rd){
   const groups = {};   // ключ: день|предмет|тема|рівень або день|ukr|розділ|урок
   const G = (k, init) => groups[k] || (groups[k] = Object.assign({t0:null, t1:null, c:0, n:{}}, init));
   for (const e of ev) {
     const p = e.payload || {}; let g;
     if (e.subj === 'math') g = e.type === 'daily' ? G(e.day+'|math|daily', {day:e.day, kind:'mdaily'}) : G(e.day+'|math|'+(p.m||'?')+'|'+(p.l||''), {day:e.day, kind:'math', m:p.m, l:p.l});
-    else if (e.subj === 'ukr') g = (e.type === 'session' || e.type === 'repeat_done') ? G(e.day+'|ukr|'+p.sec+'|~rep', {day:e.day, kind:'urep', sec:p.sec})
+    else if (e.subj === 'ukr' || e.subj === 'yds') g = (e.type === 'session' || e.type === 'repeat_done') ? G(e.day+'|ukr|'+p.sec+'|~rep', {day:e.day, kind:'urep', sec:p.sec})
                                  : e.type === 'daily' ? G(e.day+'|ukr|daily', {day:e.day, kind:'udaily'}) : G(e.day+'|ukr|'+p.sec+'|'+(p.lesson||''), {day:e.day, kind:'ukr', sec:p.sec, lesson:p.lesson});
     else g = G(e.day+'|'+e.subj+'|'+e.type, {day:e.day, kind:'other', subj:e.subj, type:e.type});
     if (!g.t0 || e.t < g.t0) g.t0 = e.t; if (!g.t1 || e.t > g.t1) g.t1 = e.t;
@@ -449,8 +469,8 @@ function activityRows(ev, rd){
       if (g.n.quick) bits.push('коротке повторення: ' + g.n.quick);
       if (g.n.retain) bits.push('зірки підтверджено');
       for (const [k, v] of Object.entries(g.n)) if (!['lesson','fix','improve','ex','quick','retain','master'].includes(k)) bits.push(k + ': ' + v);
-      txt = `📝 <b>«${E(lessonName(g.sec, g.lesson))}»</b> <span class="mut">${E(secName(g.sec))}</span><br><span class="small">${E(bits.join('; '))}</span>`; }
-    else if (g.kind === 'urep') txt = `📝 <b>Повторення помилок</b> <span class="mut">${E(secName(g.sec))}</span><br><span class="small">${g.rn ? 'виправлено ' + g.rok + ' з ' + g.rn : 'розпочато'}</span>`;
+      txt = `${SUBJ_OF(g.sec) === 'yds' ? '🔎' : '📝'} <b>«${E(lessonName(g.sec, g.lesson))}»</b> <span class="mut">${E(secName(g.sec))}</span><br><span class="small">${E(bits.join('; '))}</span>`; }
+    else if (g.kind === 'urep') txt = `${SUBJ_OF(g.sec) === 'yds' ? '🔎' : '📝'} <b>Повторення помилок</b> <span class="mut">${E(secName(g.sec))}</span><br><span class="small">${g.rn ? 'виправлено ' + g.rok + ' з ' + g.rn : 'розпочато'}</span>`;
     else if (g.kind === 'mdaily') txt = '🔢 Денний план з математики';
     else if (g.kind === 'udaily') txt = '📝 Денний план з української';
     else txt = E(g.subj + ' · ' + g.type + ' ×' + g.n[g.type]);
