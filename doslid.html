@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дослід — Скарбничка</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fbf6ee;--card:#fff;--ink:#2b2b2b;--mut:#7a7368;--acc:#0f7a6c;--line:#efe6d6;--warn:#c0442a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Nunito,system-ui,sans-serif;font-weight:600}
+.wrap{max-width:640px;margin:0 auto;padding:18px 14px 60px}h1{font-size:26px;margin:4px 0 12px;font-weight:900}h2{font-size:21px;margin:0 0 8px;font-weight:900}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 3px 0 var(--line);margin-bottom:12px}
+.btn{appearance:none;border:0;border-radius:14px;background:var(--acc);color:#fff;font:inherit;font-weight:900;font-size:18px;padding:13px 20px;cursor:pointer;box-shadow:0 3px 0 #0a5a50;text-decoration:none;display:inline-block}
+.btn.sec{background:#fff;color:var(--acc);border:2px solid var(--acc);box-shadow:none}.btn[disabled]{background:#cfc5b0;box-shadow:none;cursor:default}
+.opt{display:block;width:100%;text-align:left;margin:8px 0;background:#fff;color:var(--ink);border:2px solid var(--line);box-shadow:none;font-size:17px}
+.opt.on{border-color:var(--acc);background:#e6f4f1}.opt.good{border-color:#2e9d4f;background:#e7f6ea}.opt.bad{border-color:var(--warn);background:#fbe9e5}
+textarea{font:inherit;font-size:18px;padding:11px;border:2px solid var(--line);border-radius:12px;width:100%;min-height:120px}
+.mut{color:var(--mut)}.small{font-size:14px}.err{color:#b5482b}.ok{color:#0f7a6c;font-weight:900}
+.list{display:grid;gap:10px}.exp{display:flex;gap:12px;align-items:center;cursor:pointer;text-align:left;width:100%;font:inherit;color:inherit}
+.exp .e{font-size:34px}.exp b{display:block;font-size:18px}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:13px;font-weight:800;background:#eee;margin-right:4px}
+.b-sam{background:#e3f3ea;color:#1e6b3a}.b-dor{background:#fff1d6;color:#8a5a00}.b-tilky{background:#fbe1db;color:#9a2b14}
+.step{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line)}.step:last-child{border:0}
+.step input{width:24px;height:24px;margin-top:2px;flex:none}.step.tilky{background:#fdf0ec;border-radius:10px;padding:8px}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.thumbs img{width:110px;height:110px;object-fit:cover;border-radius:10px;border:2px solid var(--line)}
+a.back,button.link{color:var(--acc);font-weight:800;text-decoration:none;background:none;border:0;font:inherit;cursor:pointer;padding:0}
+ul{padding-left:20px;margin:6px 0}.lock{font-size:40px;text-align:center}
+.foot{margin-top:24px;font-size:13px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap"><a class="back" href="index.html">← Скарбничка</a><h1>🔬 Дослід</h1><div id="app"></div>
+<p class="foot">«Я досліджую світ», 3 клас. Досліди — за підручниками (І. Жаркова та ін.; Г. Ломаковська та ін. за ред. М. Вашуленка; Н. Бібік, Г. Бондарчук; Т. Гільберг та ін.).</p></div>
+<script src="skarb.js"></script>
+<script src="doslidy.js"></script>
+<script>
+/* Дослід (ЯДС). Монети рахує лише сервер (sql/013_doslid.sql): 10 за прогноз, 40 — після підтвердження батьків,
+   +20 за друге фото довгого досліду; лише перший раз для кожного досліду. Запитання наприкінці — без монет. */
+const app = document.getElementById('app'), E = Skarb.esc;
+const LK = 'skarb-doslid';
+const BY = Object.fromEntries(DOSLIDY.map(d => [d.id, d]));
+const SAFE = {'сам': ['b-sam', '🙋 сам'], 'з дорослим': ['b-dor', '👨‍👧 з дорослим'], 'тільки дорослий': ['b-tilky', '🧑 тільки дорослий']};
+const badge = s => `<span class="badge ${SAFE[s][0]}">${SAFE[s][1]}</span>`;
+let SRV = null, audioBlob = null, rec = null;
+
+const L = () => { try { return JSON.parse(localStorage.getItem(LK) || '{}') || {}; } catch (e) { return {}; } };
+const saveL = v => { try { localStorage.setItem(LK, JSON.stringify(v)); } catch (e) {} };
+const cur = id => L()[id] || null;
+const setCur = (id, v) => { const all = L(); if (v) all[id] = v; else delete all[id]; saveL(all); };
+const hhmm = t => new Date(t).toLocaleString('uk-UA', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'});
+const msg = e => (e && e.message) || 'помилка';
+
+async function refresh(){ try { SRV = await Skarb.rpc('doslid_state', {p_token: Skarb.token()}); } catch (e) { SRV = null; if (Skarb.isUnpaired(e)) throw e; } }
+const runsOf = id => (SRV && SRV.runs || []).filter(r => r.exp_id === id);
+const done = id => runsOf(id).some(r => r.status === 'approved');
+const hasPermit = id => (SRV && SRV.permits || []).some(p => p.exp_id === id);
+
+function statusOf(d){
+  const c = cur(d.id), runs = runsOf(d.id), last = runs[0];
+  if (last && last.status === 'pending') return '⏳ на перевірці в тата чи мами';
+  if (last && last.status === 'retry') return '🔁 треба доповнити висновок';
+  if (c && c.wait_until && new Date(c.wait_until) > new Date()) return '🕒 повернись ' + hhmm(c.wait_until);
+  if (c || (last && last.status === 'active')) return '▶️ триває';
+  if (done(d.id)) return '✅ зроблено';
+  return '';
+}
+
+/* ---------- Список ---------- */
+async function list(){
+  audioBlob = null;
+  if (!Skarb.token()) { app.innerHTML = `<div class="card">Спершу прив’яжи цей пристрій у <a href="index.html">Скарбничці</a>.</div>`; return; }
+  app.innerHTML = `<p class="mut">Завантаження…</p>`;
+  try { await refresh(); } catch (e) { app.innerHTML = `<div class="card">Цей пристрій від’єднано. Прив’яжи його знову в <a href="index.html">Скарбничці</a>.</div>`; return; }
+  const today = SRV ? `<p class="mut small">Сьогодні за досліди: <b>${Skarb.coins(SRV.today)}</b> з ${Skarb.coins(SRV.cap)} 🪙</p>` : `<p class="err small">Немає зв’язку — дані з цього пристрою.</p>`;
+  app.innerHTML = today + `<div class="list">` + DOSLIDY.map(d => `<button class="card exp" data-id="${d.id}"><span class="e">${d.emoji}</span><span style="flex:1">
+      <b>${d.n}. ${E(d.title)}</b>${badge(d.safety)}<span class="badge">⏱ ${d.minutes} хв${d.wait_h ? ' + ' + d.wait_h + ' год' : ''}</span>
+      <span class="small mut" style="display:block;margin-top:4px">${statusOf(d)}</span></span></button>`).join('') + `</div>`;
+  app.querySelectorAll('.exp').forEach(b => b.onclick = () => open(b.dataset.id));
+}
+
+function open(id){
+  const d = BY[id], c = cur(id), last = runsOf(id)[0];
+  if (last && last.status === 'retry') return conclusion(d, {run: last.id, retry: true, comment: last.comment});
+  if (!c && last && last.status === 'active') {   /* дослід почато, але на цьому пристрої немає записів — відновлюємо з сервера */
+    setCur(id, {run: last.id, predict: last.predict, stage: 'work', checks: [], photo1: last.photo1, photo2: last.photo2, wait_until: last.wait_until});
+    return work(d, cur(id));
+  }
+  if (last && last.status === 'pending' && !c) return card(d);
+  if (!c) return card(d);
+  if (c.stage === 'conclusion') return conclusion(d, c);
+  if (c.stage === 'questions') return questions(d, c);
+  return work(d, c);
+}
+
+/* ---------- 1. Картка ---------- */
+function card(d){
+  const lockd = d.safety !== 'сам' && !hasPermit(d.id);
+  const again = runsOf(d.id).length > 0;
+  app.innerHTML = `<div class="card"><h2>${d.emoji} ${E(d.title)}</h2>
+     <p>${badge(d.safety)}<span class="badge">⏱ ${d.minutes} хв${d.wait_h ? ' + повернутися через ' + d.wait_h + ' год' : ''}</span></p>
+     <p><b>Що знадобиться:</b></p><ul>${d.materials.map(m => `<li>${E(m)}</li>`).join('')}</ul>
+     ${d.steps.some(s => s.who === 'тільки дорослий') ? `<p class="err small">Є кроки, які робить <b>тільки дорослий</b>.</p>` : ''}
+     <p class="mut small">Ідея: ${E(d.src)}</p>
+     ${again ? `<p class="mut small">Ти вже робив цей дослід. Повторити можна, але нових монет не буде.</p>` : ''}</div>
+   <div class="card" id="go">${lockd ? `<div class="lock">🔒</div><p>Цей дослід — <b>з дорослим</b>. Попроси тата чи маму натиснути «Дозволити» в батьківській панелі. Дозвіл діє добу.</p>
+      <button class="btn sec" id="chk">Перевірити дозвіл</button>` : `<button class="btn" id="st">Далі: мій прогноз</button>`}</div>
+   <p><button class="link" id="bk">← Усі досліди</button></p>`;
+  document.getElementById('bk').onclick = list;
+  if (lockd) document.getElementById('chk').onclick = async () => { await refresh(); if (hasPermit(d.id)) card(d); else { const p = document.querySelector('#go p'); p.innerHTML += '<br><span class="err">Дозволу ще немає.</span>'; } };
+  else document.getElementById('st').onclick = () => predict(d);
+}
+
+/* ---------- 2. Прогноз ---------- */
+function predict(d){
+  let pick = null;
+  app.innerHTML = `<div class="card"><h2>🤔 Як ти думаєш?</h2><p>${E(d.predict.q)}</p>
+     ${d.predict.opts.map((o, i) => `<button class="btn opt" data-i="${i}">${E(o)}</button>`).join('')}
+     <p class="mut small">Тут немає правильної чи неправильної відповіді — це твоє припущення. Перевіримо дослідом!</p>
+     <button class="btn" id="go" disabled>Почати дослід</button><div id="er" class="err"></div></div>`;
+  app.querySelectorAll('.opt').forEach(b => b.onclick = () => { pick = +b.dataset.i; app.querySelectorAll('.opt').forEach(x => x.classList.toggle('on', x === b)); document.getElementById('go').disabled = false; });
+  document.getElementById('go').onclick = async () => {
+    const btn = document.getElementById('go'), er = document.getElementById('er'); btn.disabled = true; er.textContent = '';
+    try {
+      const r = await Skarb.rpc('doslid_start', {p_token: Skarb.token(), p_exp: d.id, p_predict: pick});
+      setCur(d.id, {run: r.id, predict: pick, stage: 'work', checks: [], coins: Skarb.coins(r.predict_coins)});
+      work(d, cur(d.id), r.predict_coins > 0 ? `+${Skarb.coins(r.predict_coins)} 🪙 за прогноз!` : '');
+    } catch (e) {
+      btn.disabled = false;
+      er.textContent = /need permit/.test(msg(e)) ? 'Потрібен дозвіл тата чи мами.' : /already active/.test(msg(e)) ? 'Цей дослід уже триває на іншому пристрої або не завершений.' : 'Не вдалося почати (' + msg(e) + ').';
+    }
+  };
+}
+
+/* ---------- 3–4. Виконання і фото ---------- */
+function work(d, c, note){
+  const waitLeft = c.wait_until && new Date(c.wait_until) > new Date();
+  const ph2 = d.wait_h > 0 && c.photo1;
+  app.innerHTML = (note ? `<div class="card ok">${E(note)}</div>` : '') + `<div class="card"><h2>${d.emoji} ${E(d.title)}</h2>
+     ${d.steps.map((s, i) => `<label class="step${s.who === 'тільки дорослий' ? ' tilky' : ''}"><input type="checkbox" data-i="${i}" ${c.checks.includes(i) ? 'checked' : ''}>
+       <span>${E(s.t)}<br>${s.who !== 'сам' ? badge(s.who) : ''}</span></label>`).join('')}</div>
+   <div class="card" id="ph">${!c.photo1 ? photoBox(1, d.photo1) : (d.wait_h > 0 ? (waitLeft
+       ? `<p>📷 Перше фото є ✓</p><p class="ok">Тепер треба почекати. Повернись ${E(hhmm(c.wait_until))}.</p><p class="mut small">Можна закрити сторінку — дослід збережено.</p>`
+       : photoBox(2, d.photo2)) : `<p>📷 Фото є ✓</p>`)}</div>
+   <div class="card"><button class="btn" id="nx" ${(!c.photo1 || (d.wait_h > 0 && !c.photo2)) ? 'disabled' : ''}>Далі: мій висновок</button>
+     <div id="er" class="err"></div></div><p><button class="link" id="bk">← Усі досліди</button></p>`;
+  document.getElementById('bk').onclick = list;
+  app.querySelectorAll('.step input').forEach(x => x.onchange = () => { const v = cur(d.id); const i = +x.dataset.i;
+    v.checks = x.checked ? [...new Set([...v.checks, i])] : v.checks.filter(k => k !== i); setCur(d.id, v); });
+  const inp = document.getElementById('phf');
+  if (inp) inp.onchange = async () => {
+    const er = document.getElementById('er'), f = inp.files && inp.files[0]; if (!f) return;
+    const kind = c.photo1 ? 'photo2' : 'photo1'; er.textContent = ''; document.getElementById('ph').insertAdjacentHTML('beforeend', '<p class="mut" id="upl">Надсилаю фото…</p>');
+    try {
+      const blob = await Skarb.shrink(f, 1600);
+      const a = await sendFile(c.run, kind, blob, 'jpg');
+      const v = cur(d.id); v[kind] = true; if (a && a.wait_until) v.wait_until = a.wait_until; setCur(d.id, v);
+      work(d, v, kind === 'photo1' && d.wait_h > 0 ? `Фото збережено. Повернись через ${d.wait_h} год.` : 'Фото збережено ✓');
+    } catch (e) { const u = document.getElementById('upl'); if (u) u.remove(); er.textContent = /too early/.test(msg(e)) ? 'Ще зарано для другого фото.' : 'Фото не надіслалося (' + msg(e) + '). Спробуй ще раз.'; }
+  };
+  document.getElementById('nx').onclick = () => { const v = cur(d.id); v.stage = 'conclusion'; setCur(d.id, v); conclusion(d, v); };
+}
+const photoBox = (n, hint) => `<p>📷 ${n === 2 ? 'Друге фото' : 'Фото'}: ${E(hint || '')}</p><input type="file" id="phf" accept="image/*" capture="environment">`;
+
+async function sendFile(run, kind, blob, ext){
+  const s = await Skarb.rpc('doslid_slot', {p_token: Skarb.token(), p_run: run, p_kind: kind, p_ext: ext});
+  const r = await fetch(SKARB.url + '/storage/v1/object/doslid/' + s.path, {method: 'POST',
+    headers: {apikey: SKARB.key, Authorization: 'Bearer ' + SKARB.key, 'Content-Type': blob.type || (ext === 'jpg' ? 'image/jpeg' : 'audio/webm'), 'x-upsert': 'false'}, body: blob});
+  if (!r.ok) throw new Error('upload ' + r.status);
+  return Skarb.rpc('doslid_attach', {p_token: Skarb.token(), p_run: run, p_path: s.path});
+}
+const audioExt = b => (b.type.includes('mp4') ? 'm4a' : b.type.includes('ogg') ? 'ogg' : b.type.includes('mpeg') ? 'mp3' : 'webm');
+
+/* ---------- 5. Висновок ---------- */
+function conclusion(d, c){
+  audioBlob = null;
+  app.innerHTML = `<div class="card"><h2>🗣️ Мій висновок</h2>
+     ${c.retry ? `<p class="err">Тато чи мама просять доповнити висновок.${c.comment ? ' «' + E(c.comment) + '»' : ''}</p>` : ''}
+     <p>${E(d.conclusion)}</p>
+     <p><button class="btn sec" id="mic">🎤 Записати голосом</button> <span id="ms" class="mut small"></span></p><audio id="pl" controls style="display:none;width:100%"></audio>
+     <p class="mut small">або напиши:</p><textarea id="tx" placeholder="Я побачив, що…"></textarea>
+     <button class="btn" id="nx">${c.retry ? 'Відправити' : 'Далі: запитання'}</button><div id="er" class="err"></div></div>`;
+  wireMic();
+  document.getElementById('nx').onclick = async () => {
+    const tx = document.getElementById('tx').value.trim(), er = document.getElementById('er');
+    if (!audioBlob && tx.length < 20) { er.textContent = 'Розкажи голосом або напиши хоча б пару речень.'; return; }
+    const btn = document.getElementById('nx'); btn.disabled = true; er.textContent = '';
+    try {
+      if (audioBlob) await sendFile(c.run, 'audio', audioBlob, audioExt(audioBlob));
+      if (c.retry) { await Skarb.rpc('doslid_submit', {p_token: Skarb.token(), p_run: c.run, p_conclusion: tx, p_answers: null, p_answers_ok: null}); return sent(d, true); }
+      const v = cur(d.id); v.stage = 'questions'; v.text = tx; v.audio = !!audioBlob; setCur(d.id, v); questions(d, v);
+    } catch (e) { btn.disabled = false; er.textContent = 'Не вдалося надіслати (' + msg(e) + '). Спробуй ще раз.'; }
+  };
+}
+function wireMic(){
+  const b = document.getElementById('mic'), ms = document.getElementById('ms'), pl = document.getElementById('pl');
+  if (!navigator.mediaDevices || !window.MediaRecorder) { b.disabled = true; ms.textContent = 'голос на цьому пристрої недоступний — напиши текстом'; return; }
+  b.onclick = async () => {
+    if (rec && rec.state === 'recording') { rec.stop(); return; }
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({audio: true}); const chunks = [];
+      rec = new MediaRecorder(st); rec.ondataavailable = e => chunks.push(e.data);
+      rec.onstop = () => { st.getTracks().forEach(t => t.stop()); audioBlob = new Blob(chunks, {type: rec.mimeType || 'audio/webm'}); pl.src = URL.createObjectURL(audioBlob); pl.style.display = 'block'; b.textContent = '🎤 Записати ще раз'; ms.textContent = 'записано ✓'; };
+      rec.start(); b.textContent = '⏹ Зупинити запис'; ms.textContent = 'йде запис…';
+    } catch (e) { ms.textContent = 'немає доступу до мікрофона — напиши текстом'; }
+  };
+}
+
+/* ---------- 6. Запитання (без монет) і пояснення ---------- */
+function questions(d, c){
+  const ans = c.answers || [];
+  const i = ans.length;
+  if (i >= d.questions.length) return finish(d, c);
+  const q = d.questions[i];
+  const order = q.opts.map((_, k) => k).sort((a, b) => ((a * 7 + i * 3 + 1) % 5) - ((b * 7 + i * 3 + 1) % 5));
+  app.innerHTML = `<div class="card"><p class="mut small">Запитання ${i + 1} з ${d.questions.length} · без монет, для себе</p><h2>${E(q.q)}</h2>
+     ${order.map(k => `<button class="btn opt" data-k="${k}">${E(q.opts[k])}</button>`).join('')}<div id="fb"></div></div>`;
+  app.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+    const k = +b.dataset.k; app.querySelectorAll('.opt').forEach(x => { x.disabled = true; if (+x.dataset.k === q.a) x.classList.add('good'); });
+    if (k !== q.a) b.classList.add('bad');
+    document.getElementById('fb').innerHTML = `<p class="${k === q.a ? 'ok' : 'err'}">${k === q.a ? 'Правильно!' : 'Не зовсім.'}</p><p>${E(q.why)}</p><button class="btn" id="nq">Далі</button>`;
+    const v = cur(d.id); v.answers = [...(v.answers || []), k]; setCur(d.id, v);
+    document.getElementById('nq').onclick = () => questions(d, cur(d.id));
+  });
+}
+function finish(d, c){
+  const okN = c.answers.filter((k, i) => k === d.questions[i].a).length;
+  const right = c.predict === d.predict.good;
+  app.innerHTML = `<div class="card"><h2>💡 Що сталося і чому</h2>
+     <p>Твій прогноз: <b>${E(d.predict.opts[c.predict])}</b> — ${right ? 'справдився! 🎯' : 'не справдився. Так буває і в учених: тому й роблять досліди.'}</p>
+     <p>${E(d.explain)}</p><p class="mut small">Запитання: ${okN} з ${d.questions.length} правильно.</p>
+     <button class="btn" id="snd">Відправити татові й мамі</button><div id="er" class="err"></div></div>`;
+  document.getElementById('snd').onclick = async () => {
+    const btn = document.getElementById('snd'), er = document.getElementById('er'); btn.disabled = true; er.textContent = '';
+    try { await Skarb.rpc('doslid_submit', {p_token: Skarb.token(), p_run: c.run, p_conclusion: c.text || '', p_answers: c.answers, p_answers_ok: okN}); sent(d, false); }
+    catch (e) { btn.disabled = false; er.textContent = 'Не вдалося відправити (' + msg(e) + '). Спробуй ще раз — нічого не загубилося.'; }
+  };
+}
+function sent(d, retry){
+  setCur(d.id, null);
+  const first = !done(d.id);
+  app.innerHTML = `<div class="card"><p class="ok">Відправлено!</p>
+     <p>${retry ? 'Тато чи мама подивляться доповнення.' : first ? `Коли тато чи мама перевірять, отримаєш <b>40 🪙</b>${d.wait_h ? ' і ще <b>20 🪙</b> за друге фото' : ''}.` : 'Цей дослід ти вже робив раніше, тож нових монет не буде. Але дослідником ти став ще кращим!'}</p>
+     <button class="btn" id="bk">До дослідів</button></div>`;
+  document.getElementById('bk').onclick = list;
+}
+list();
+</script>
+</body>
+</html>

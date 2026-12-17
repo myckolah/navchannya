@@ -66,7 +66,8 @@ const SUBJECTS = [
   {em:'🤝', t:'Я серед людей', href:'Я серед людей — Я досліджую світ (3 клас).html', n:'14', p:'ч. 2, с. 102–131', g:'yds', k:'yds-sered-liudei-v1'},
   {em:'🇺🇦', t:'Україна і світ', href:'Україна і світ — Я досліджую світ (3 клас).html', n:'15', p:'ч. 2, с. 110–137', g:'yds', k:'yds-ukraina-svit-v1'},
   {em:'⌨️', t:'Тексти, презентації, алгоритми', href:'Інформатика 2 — Я досліджую світ (3 клас).html', n:'16', p:'ч. 2, інформатика', g:'yds', k:'yds-informatyka-2-v1'},
-  {em:'📚', t:'Читаю', href:'chytannya.html'}
+  {em:'📚', t:'Читаю', href:'chytannya.html'},
+  {em:'🔬', t:'Досліди', href:'doslid.html'}
 ];
 const app = document.getElementById('app');
 const E = Skarb.esc;
@@ -164,7 +165,7 @@ function render(s){
   ${(s.waiting||[]).length?`<h2>Чекають видачі</h2><div class="card list">${s.waiting.map(w=>`<div><span>🎁 ${E(w.toy)}</span><span class="mut small">покажи татові чи мамі</span></div>`).join('')}</div>`:''}
   <h2>📸 Фотографую іграшки</h2><div class="card" id="wishes"><p class="mut small">Сфотографуй конструктор чи іншу іграшку й напиши назву — тато й мама покладуть її в одну зі скринь.</p><button class="btn" id="wadd">📸 Сфотографувати іграшку</button><div id="wf"></div><div id="wl" class="list" style="margin-top:10px"></div></div>
   ${subjHtml()}
-  <h2>Останнє</h2><div class="card list">${(s.recent||[]).map(r=>`<div><span>${r.kind==='chest'?'🎁 '+E(r.note||'скриня'):r.kind==='reading'?'📚 читання'+(r.note?': '+E(r.note):''):r.kind==='bonus'?'⭐ бонус'+(r.note?': '+E(r.note):''):'✏️ навчання'}</span><span class="${r.amount<0?'minus':'plus'}">${r.amount>0?'+':''}${(Math.round(r.amount*100)/100)}</span></div>`).join('')||'<div class="mut">Поки нічого — почни з будь-якого предмета!</div>'}</div>`;
+  <h2>Останнє</h2><div class="card list">${(s.recent||[]).map(r=>`<div><span>${r.kind==='chest'?'🎁 '+E(r.note||'скриня'):r.kind==='reading'?'📚 читання'+(r.note?': '+E(r.note):''):r.kind==='bonus'?'⭐ бонус'+(r.note?': '+E(r.note):''):r.kind==='doslid'?'🔬 '+E(r.note||'дослід'):'✏️ навчання'}</span><span class="${r.amount<0?'minus':'plus'}">${r.amount>0?'+':''}${(Math.round(r.amount*100)/100)}</span></div>`).join('')||'<div class="mut">Поки нічого — почни з будь-якого предмета!</div>'}</div>`;
   app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>openChest(b.dataset.t, s));
   document.getElementById('wadd').onclick = wishForm;
   loadWishes();

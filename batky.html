@@ -31,6 +31,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px so
 <script src="qrcode.js"></script>
 <script src="skarb.js"></script>
 <script src="names.js"></script>
+<script src="doslidy.js"></script><script src="batky_doslid.js"></script>
 <script>
 const sb = window.supabase.createClient(SKARB.url, SKARB.key);
 const app = document.getElementById('app'), E = Skarb.esc;
@@ -45,7 +46,7 @@ async function start(){
   if (!ok) { const r = await sb.rpc('claim_parent'); ok = r.data; }
   if (!ok) { app.innerHTML = `<div class="card">Ви увійшли як <b>${E(session.user.email)}</b>, але цю адресу ще не додано до батьків. Попросіть другого з батьків додати її.<p><button class="btn sec" id="out">Вийти</button></p></div>`; document.getElementById('out').onclick = async()=>{await sb.auth.signOut(); start();}; return; }
   shell(session.user.email);
-  purge();
+  purge(); doslidPurge();
 }
 /* Фото й голос зберігаються 30 днів після перевірки (rates.reading.keep_days); текст переказу й хвилини лишаються. */
 async function purge(){ try {
@@ -65,12 +66,12 @@ function loginView(msg){
 }
 
 function shell(email){
-  const tabs = [['reading','📚 Читання'],['draws','🎁 Видача'],['toys','🧸 Каталог'],['devices','📱 Пристрої'],['rates','⚙️ Ставки'],['ledger','📒 Журнал'],['aschild','👀 Як дитина'],['schooltab','🏫 Школа'],['knowledge','📈 Стан знань']];
+  const tabs = [['reading','📚 Читання'],['draws','🎁 Видача'],['toys','🧸 Каталог'],['devices','📱 Пристрої'],['rates','⚙️ Ставки'],['ledger','📒 Журнал'],['aschild','👀 Як дитина'],['schooltab','🏫 Школа'],['knowledge','📈 Стан знань'],['doslid','🔬 Досліди']];
   app.innerHTML = `<div class="row" style="justify-content:space-between"><span class="mut small">${E(email)}</span><button class="btn sec small" id="out">Вийти</button></div>
     <div class="tabs">${tabs.map(([k,t])=>`<button data-k="${k}" class="${k===TAB?'on':''}">${t}</button>`).join('')}</div><div id="tab"></div>`;
   document.getElementById('out').onclick = async()=>{await sb.auth.signOut(); start();};
   app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{TAB=b.dataset.k; RETRIED=false; shell(email);});
-  ({reading, draws, toys, devices, rates, ledger, aschild, schooltab, knowledge})[TAB]();
+  ({reading, draws, toys, devices, rates, ledger, aschild, schooltab, knowledge, doslid: doslidTab})[TAB]();
 }
 const tab = () => document.getElementById('tab');
 /* Якщо запит пішов без входу (сесія в браузері застаріла) — оновлюємо сесію один раз, інакше просимо увійти знову. */
@@ -226,20 +227,20 @@ async function learnStats(days){
   const ev = await fetchAll(() => sb.from('events').select('t,day,subj,type,payload,coins,device_id').gte('day', since).order('t'));
   const rd = await fetchAll(() => sb.from('reading').select('started_at,minutes,status,coins').gte('started_at', since));
   const lg = await fetchAll(() => sb.from('ledger').select('at,amount,kind').gte('at', since));
-  const o = {math:{min:0,c:0}, ukr:{min:0,c:0}, yds:{min:0,c:0}, read:{min:0,c:0}, bonus:0, days:new Set()};
+  const o = {math:{min:0,c:0}, ukr:{min:0,c:0}, yds:{min:0,c:0}, read:{min:0,c:0}, bonus:0, doslid:0, days:new Set()};
   const last = {};
   for (const e of ev) { o.days.add(e.day); const s = o[e.subj]; if (!s) continue; s.c += Number(e.coins)||0;
     if (e.subj === 'math') { const p = last[e.device_id]; const t = new Date(e.t).getTime(); if (p && t - p < 300000) s.min += (t - p)/60000; last[e.device_id] = t; }
     if ((e.subj === 'ukr' || e.subj === 'yds') && ['lesson','quick','repeat_done'].includes(e.type)) s.min += ((e.payload||{}).ms||0)/60000; }
   for (const r of rd) if (['approved','partial','auto'].includes(r.status)) { o.read.min += r.minutes||0; o.read.c += Number(r.coins)||0; o.days.add(new Date(r.started_at).toLocaleDateString('sv-SE',{timeZone:'Europe/Kyiv'})); }
-  for (const l of lg) if (l.kind === 'bonus') o.bonus += Number(l.amount)||0;
+  for (const l of lg) { if (l.kind === 'bonus') o.bonus += Number(l.amount)||0; if (l.kind === 'doslid') o.doslid += Number(l.amount)||0; }
   return o;
 }
 const perMin = s => s.min >= 1 ? money(s.c / s.min) : '—';
 async function economy(box){
   let o, t; try { o = await learnStats(14); t = (await sb.from('tiers').select('*').order('sort')).data || []; } catch (e) { box.innerHTML = `<div class="err">${E(e.message)}</div>`; return; }
-  const tot = o.math.c + o.ukr.c + o.yds.c + o.read.c + o.bonus, act = Math.max(1, o.days.size), perDay = tot/14, perAct = tot/act;
-  box.innerHTML = `<b>Економіка за 14 днів</b><p class="small mut" style="margin:6px 0">Зароблено ${money(tot)} 🪙 (математика ${money(o.math.c)}, українська ${money(o.ukr.c)}, ЯДС ${money(o.yds.c)}, читання ${money(o.read.c)}, бонуси ${money(o.bonus)}). Днів із заняттями: ${o.days.size}. У середньому ${money(perDay)} 🪙 на календарний день, ${money(perAct)} — на день із заняттями.</p>
+  const tot = o.math.c + o.ukr.c + o.yds.c + o.read.c + o.bonus + o.doslid, act = Math.max(1, o.days.size), perDay = tot/14, perAct = tot/act;
+  box.innerHTML = `<b>Економіка за 14 днів</b><p class="small mut" style="margin:6px 0">Зароблено ${money(tot)} 🪙 (математика ${money(o.math.c)}, українська ${money(o.ukr.c)}, ЯДС ${money(o.yds.c)}, читання ${money(o.read.c)}, досліди ${money(o.doslid)}, бонуси ${money(o.bonus)}). Днів із заняттями: ${o.days.size}. У середньому ${money(perDay)} 🪙 на календарний день, ${money(perAct)} — на день із заняттями.</p>
     <table><tr><th>Скриня</th><th>Ціна</th><th>Днів до неї (у середньому)</th></tr>${t.map(x=>`<tr><td>${E(x.name)}</td><td>${x.price} 🪙</td><td>${perDay > 0 ? money(x.price/perDay) : '—'}</td></tr>`).join('')}</table>
     <p class="small mut" style="margin:6px 0 0">Монет за хвилину: математика ${perMin(o.math)}, українська ${perMin(o.ukr)}, ЯДС ${perMin(o.yds)}, читання ${perMin(o.read)}. Орієнтир — близько 1,5 (≈15 монет за 10 хв зосередженої роботи).</p>`;
 }
@@ -504,7 +505,7 @@ async function ledger(){
   tab().innerHTML = `<div class="card"><b>Баланс: ${money(bal)} 🪙</b><div class="small mut" style="margin-top:8px">⭐ Бонус від батьків — за старанність, акуратність, наполегливість (додатна сума); від’ємна — виправлення. Дитина бачить у «Останнє» з поясненням.</div><div class="row" style="margin-top:6px"><input id="ba" type="number" placeholder="+/− монет" style="width:120px"><input id="bn" placeholder="За що (дитина побачить)" style="flex:1;min-width:200px"><button class="btn" id="bb">⭐ Додати</button></div></div>
     <h2>Що й коли робив (14 днів)</h2><div id="act"><div class="card mut">Завантажую…</div></div>
     <h2>Монети за навчання по днях</h2><div class="card"><table><tr><th>День</th>${subs.map(s=>`<th>${E(s)}</th>`).join('')}</tr>${days.map(d=>`<tr><td>${d}</td>${subs.map(s=>`<td>${money(byDay[d+'|'+s]||0)}</td>`).join('')}</tr>`).join('')}</table></div>
-    <h2>Рух монет</h2><div class="card"><table>${(l||[]).map(x=>`<tr><td class="mut">${fmtT(x.at)}</td><td>${E(x.kind)}</td><td>${E(x.note||'')}</td><td style="text-align:right">${x.amount>0?'+':''}${money(x.amount)}</td></tr>`).join('')}</table></div>`;
+    <h2>Рух монет</h2><div class="card"><table>${(l||[]).map(x=>`<tr><td class="mut">${fmtT(x.at)}</td><td>${E(({event:'навчання',reading:'читання',bonus:'⭐ бонус',chest:'скриня',adjust:'виправлення',doslid:'🔬 дослід'})[x.kind]||x.kind)}</td><td>${E(x.note||'')}</td><td style="text-align:right">${x.amount>0?'+':''}${money(x.amount)}</td></tr>`).join('')}</table></div>`;
   activity(document.getElementById('act'));
   document.getElementById('bb').onclick = async () => { const a = Number(document.getElementById('ba').value), n = document.getElementById('bn').value.trim(); if (!a) return;
     const { error } = await sb.from('ledger').insert({amount:a, kind:a>0?'bonus':'adjust', note:n||null}); if (error) alertBox(error.message); else ledger(); };
