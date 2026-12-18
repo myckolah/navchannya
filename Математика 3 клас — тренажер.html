@@ -2871,7 +2871,7 @@ async function skarbFlush(){let tok=null;try{tok=localStorage.getItem('skarb-tok
  let ob=[];try{ob=JSON.parse(localStorage.getItem('skarb-outbox')||'[]')||[]}catch(e){}
  if(!ob.length)return;skarbBusy=true;const batch=ob.slice(0,200);
  try{const r=await fetch(SKARB.url+'/rest/v1/rpc/submit_events',{method:'POST',headers:{apikey:SKARB.key,'Content-Type':'application/json'},body:JSON.stringify({p_token:tok,p_events:batch})});
-  if(r.ok){try{const j=await r.clone().json();if(j&&j.items)coinToast(j.items)}catch(e){}
+  if(r.ok){try{const j=await r.clone().json();if(j&&j.items)skarbWhy(j.items)}catch(e){}
    const sent=new Set(batch.map(e=>e.id));let cur=[];try{cur=JSON.parse(localStorage.getItem('skarb-outbox')||'[]')||[]}catch(e){}
    localStorage.setItem('skarb-outbox',JSON.stringify(cur.filter(e=>!sent.has(e.id))));skarbBusy=false;if(cur.length>batch.length)setTimeout(skarbFlush,300);return}
  }catch(e){}
@@ -2884,6 +2884,39 @@ function skarbStep(it,first,st,wasMedal){if(!first||!it||!it.m)return;
  const med=Object.keys(prog.st||{}).filter(k=>prog.st[k].medal);localStorage.setItem('skarb-import-math',String(Date.now()));
  if(med.length)skarbEmit('import',{medals:med})}catch(e){}})();
 if(typeof window!=='undefined'){window.addEventListener('online',skarbFlush);setInterval(skarbFlush,60000);setTimeout(skarbFlush,1500)}
+
+/* Розрахунок монет у математиці — не після кожної задачі, а коли пройдено цикл (рішення Миколи 18.12.2026):
+   10 задач у темі, кінець перевірки / тренування дня / повторення / бліцу, або вихід до тем.
+   Розрахунки від сервера збираються в WHY_PEND (і в localStorage — не губляться при перезавантаженні), однакові складаються. */
+let WHY_PEND=[],whyShow=false,cycN=0;try{WHY_PEND=JSON.parse(localStorage.getItem('skarb-why-pend')||'[]')||[]}catch(e){}
+function whySave(){try{localStorage.setItem('skarb-why-pend',JSON.stringify(WHY_PEND.slice(-300)))}catch(e){}}
+function skarbWhy(items){WHY_PEND=WHY_PEND.concat(items||[]);whySave();if(whyShow)whyFlush()}
+function whyFlush(){let ob=[];try{ob=JSON.parse(localStorage.getItem('skarb-outbox')||'[]')||[]}catch(e){}
+ if(ob.length&&!skarbBusy){skarbFlush();return}            /* спершу дочекатися відповіді сервера */
+ if(ob.length)return;
+ whyShow=false;if(!WHY_PEND.length)return;
+ const g=new Map();WHY_PEND.forEach(it=>{const k=String(it.why||'');const x=g.get(k)||{n:0,c:0,why:k};x.n++;x.c+=Number(it.coins)||0;g.set(k,x)});
+ const tot=WHY_PEND.reduce((a,it)=>a+(Number(it.coins)||0),0),fmt=v=>String(Math.round(v*100)/100).replace('.',',');
+ const blocks=[...g.values()].map(x=>{if(x.n==1)return x.why;const L=x.why.split('\n');
+   L[0]=x.n+' × '+L[0];L[L.length-1]=L[L.length-1].replace(/^Разом: \+?([0-9,]+) 🪙$/,(m,v)=>'Разом: '+x.n+' × '+v+' = '+fmt(x.c)+' 🪙');return L.join('\n')});
+ WHY_PEND=[];whySave();
+ coinToastCycle('🪙 За цей цикл: +'+fmt(tot)+' 🪙',blocks)}
+function coinToastCycle(head,blocks){if(typeof document==='undefined')return;
+ const old=document.getElementById('coin-cycle');if(old)old.remove();
+ const ov=document.createElement('div');ov.id='coin-cycle';ov.setAttribute('role','dialog');
+ ov.style.cssText='position:fixed;right:12px;bottom:12px;z-index:9999;max-width:min(380px,calc(100vw - 24px));max-height:70vh;overflow:auto;background:#fff8e1;color:#3a2c00;border:2px solid #f0b400;border-radius:16px;padding:12px 14px;box-shadow:0 6px 20px rgba(0,0,0,.2);font:600 14px/1.35 Nunito,system-ui,sans-serif';
+ const h=document.createElement('div');h.style.cssText='font-weight:900;font-size:16px;margin-bottom:6px';h.textContent=head;ov.appendChild(h);
+ blocks.forEach(b=>{const d=document.createElement('div');d.style.cssText='white-space:pre-line;border-top:1px dashed #e6c15a;padding-top:6px;margin-top:6px';d.textContent=b;ov.appendChild(d)});
+ const btn=document.createElement('button');btn.className='btn';btn.textContent='Зрозуміло';btn.style.marginTop='10px';btn.onclick=()=>ov.remove();ov.appendChild(btn);
+ document.body.appendChild(ov)}
+function skarbCycleEnd(){cycN=0;whyShow=true;whyFlush()}
+(function(){ /* гачки на кінці циклу */
+ const _rec=record;record=function(first){const v=S&&S.view;_rec.apply(this,arguments);if(v=='mod'){cycN++;if(cycN>=10)skarbCycleEnd()}};
+ const _res=result;result=function(){const r=_res.apply(this,arguments);skarbCycleEnd();return r};
+ const _pr=pResult;pResult=function(){const r=_pr.apply(this,arguments);skarbCycleEnd();return r};
+ const _be=blitzEnd;blitzEnd=function(){const r=_be.apply(this,arguments);skarbCycleEnd();return r};
+ const _hm=home;home=function(){const r=_hm.apply(this,arguments);if(WHY_PEND.length||cycN)skarbCycleEnd();return r};
+})();
 </script>
 </body>
 </html>
