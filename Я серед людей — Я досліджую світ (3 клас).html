@@ -361,8 +361,9 @@ function saveProgress(){ try{ localStorage.setItem(CONFIG.key, JSON.stringify(pr
 /* Предмет (ukr — українська, yds — «Я досліджую світ»): події Скарбнички, шкільні позначки. */
 const SUBJ=CONFIG.subj||'ukr';
 /* CONFIG.show: у звичайному уроці показувати N випадкових вправ (зберігаючи справжній індекс ti); підсумковий урок — усі. */
-/* CONFIG.win (ЯДС: 10): зірки звичайного уроку — за останніми N відповідями з першої спроби в цьому уроці (через усі спроби):
-   ★★★ — N відповідей і щонайбільше 1 помилка; ★★ — від 7 правильних; ★ — від 5. Зірки не зменшуються.
+/* CONFIG.win (10; ЯДС з 17.12, українська з 20.12.2026): зірки звичайного уроку — за останніми N відповідями з першої спроби
+   в цьому уроці (через усі спроби). N = CONFIG.win, якщо показуємо частину вправ (CONFIG.show), інакше — кількість вправ уроку.
+   ★★★ — N відповідей і помилок не більше N/10 (до 9 вправ — без помилок); ★★ — від 70 % правильних; ★ — від 50 %. Зірки не зменшуються.
    Ключ <розділ>-win: {урок:{a:[1,0,…], t:мс}} — синхронізується (progress.js бере по уроку запис із пізнішим t). */
 const WINK=CONFIG.key+'-win';
 const winGet=()=>{ try{ return JSON.parse(localStorage.getItem(WINK)||'{}')||{}; }catch(e){ return {}; } };
@@ -1107,9 +1108,9 @@ function finishLesson(){
   const m=state.mistakes;
   const nb=state.nb||l.tasks.length;
   let s, win=null;
-  if(CONFIG.win && !l.final){ const W=winGet(), N=CONFIG.win, o=W[l.id]; const arr=((Array.isArray(o)?o:(o&&o.a))||[]).concat(state.firsts||[]).slice(-N); W[l.id]={a:arr, t:Date.now()}; winSave(W);
-    const ok=arr.reduce((a,b)=>a+b,0); win={ok, n:arr.length};
-    s = (arr.length>=N && ok>=N-1) ? 3 : ok>=7 ? 2 : ok>=5 ? 1 : 0; }
+  if(CONFIG.win && !l.final){ const W=winGet(), N=CONFIG.show ? CONFIG.win : l.tasks.length, o=W[l.id]; const arr=((Array.isArray(o)?o:(o&&o.a))||[]).concat(state.firsts||[]).slice(-N); W[l.id]={a:arr, t:Date.now()}; winSave(W);
+    const ok=arr.reduce((a,b)=>a+b,0); win={ok, n:arr.length, N};
+    s = (arr.length>=N && ok>=N-Math.floor(N/10)) ? 3 : ok>=Math.ceil(N*0.7) ? 2 : ok>=Math.ceil(N*0.5) ? 1 : 0; }
   else s = m===0?3 : m<=Math.max(2,Math.round(nb*0.25))?2 : 1;
   const prev=progress[l.id]||0, wasPale=isPale(l.id) && s>=prev;
   if(s>prev){ progress[l.id]=s; saveProgress(); }
@@ -1119,7 +1120,7 @@ function finishLesson(){
   window.scrollTo(0,0);
   app.innerHTML='';
   app.append(h('div',{class:'lhead'}, h('button',{class:'btn ghost small', onclick:home},'← Уроки'), h('div',{class:'bar'},h('i',{style:'width:100%'}))));
-  const msg = win ? (s===3?'Бездоганно!':s===2?'Дуже добре!':s===1?'Урок пройдено!':'Добрий початок!') + ' За останніми '+win.n+' відповідями: правильно з першої спроби — '+win.ok+(win.n<CONFIG.win?' (для ★★★ потрібно '+CONFIG.win+' відповідей — пройди урок ще раз)':'')+'.'
+  const msg = win ? (s===3?'Бездоганно!':s===2?'Дуже добре!':s===1?'Урок пройдено!':'Добрий початок!') + ' За останніми '+win.n+' відповідями: правильно з першої спроби — '+win.ok+(win.n<win.N?' (для ★★★ потрібно '+win.N+' відповідей — пройди урок ще раз)':'')+'.'
                 : s===3?'Бездоганно!':s===2?'Дуже добре!':'Урок пройдено!';
   const nextIdx = state.li+1<LESSONS.length ? state.li+1 : null;
   const card=h('div',{class:'card center'},

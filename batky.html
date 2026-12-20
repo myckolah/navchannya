@@ -489,7 +489,7 @@ async function activity(box){
         rd = await fetchAll(() => sb.from('reading').select('started_at,ended_at,book,pages,minutes,status,coins').gte('started_at', since).order('started_at')); }
   catch (e) { box.innerHTML = `<div class="err">${E(e.message)}</div>`; return; }
   const rows = activityRows(ev, rd);
-  const days = [...new Set(rows.map(r => r.day))].sort().reverse();
+  const days = [...new Set(rows.map(r => r.day))].sort();   /* хронологічно: від старішого до новішого (20.12.2026) */
   if (!days.length) { box.innerHTML = '<div class="card mut">За 14 днів занять не було.</div>'; return; }
   box.innerHTML = days.map(d => { const rs = rows.filter(r => r.day === d).sort((a, b) => a.t0 < b.t0 ? -1 : 1); const tot = rs.reduce((s, r) => s + r.c, 0);
     const dl = new Date(d + 'T12:00:00').toLocaleDateString('uk-UA', {weekday:'short', day:'2-digit', month:'2-digit'});
@@ -500,13 +500,13 @@ async function ledger(){
   const { data: l } = await sb.from('ledger').select('*').order('at',{ascending:false}).limit(60);
   const { data: ev } = await sb.from('events').select('day,subj,coins').order('day',{ascending:false}).limit(2000);
   const byDay = {}; (ev||[]).forEach(e=>{ const k=e.day+'|'+e.subj; byDay[k]=(byDay[k]||0)+Number(e.coins); });
-  const days = [...new Set((ev||[]).map(e=>e.day))].slice(0,14);
+  const days = [...new Set((ev||[]).map(e=>e.day))].slice(0,14).reverse();
   const subs = [...new Set((ev||[]).map(e=>e.subj))];
   const bal = (await sb.from('ledger').select('amount')).data.reduce((s,x)=>s+Number(x.amount),0);
   tab().innerHTML = `<div class="card"><b>Баланс: ${money(bal)} 🪙</b><div class="small mut" style="margin-top:8px">⭐ Бонус від батьків — за старанність, акуратність, наполегливість (додатна сума); від’ємна — виправлення. Дитина бачить у «Останнє» з поясненням.</div><div class="row" style="margin-top:6px"><input id="ba" type="number" placeholder="+/− монет" style="width:120px"><input id="bn" placeholder="За що (дитина побачить)" style="flex:1;min-width:200px"><button class="btn" id="bb">⭐ Додати</button></div></div>
     <h2>Що й коли робив (14 днів)</h2><div id="act"><div class="card mut">Завантажую…</div></div>
     <h2>Монети за навчання по днях</h2><div class="card"><table><tr><th>День</th>${subs.map(s=>`<th>${E(s)}</th>`).join('')}</tr>${days.map(d=>`<tr><td>${d}</td>${subs.map(s=>`<td>${money(byDay[d+'|'+s]||0)}</td>`).join('')}</tr>`).join('')}</table></div>
-    <h2>Рух монет</h2><div class="card"><table>${(l||[]).map(x=>`<tr><td class="mut">${fmtT(x.at)}</td><td>${E(({event:'навчання',reading:'читання',bonus:'⭐ бонус',chest:'скриня',adjust:'виправлення',doslid:'🔬 дослід'})[x.kind]||x.kind)}</td><td>${E(x.note||'')}</td><td style="text-align:right">${x.amount>0?'+':''}${money(x.amount)}</td></tr>`).join('')}</table></div>`;
+    <h2>Рух монет</h2><div class="card"><table>${(l||[]).slice().reverse().map(x=>`<tr><td class="mut">${fmtT(x.at)}</td><td>${E(({event:'навчання',reading:'читання',bonus:'⭐ бонус',chest:'скриня',adjust:'виправлення',doslid:'🔬 дослід'})[x.kind]||x.kind)}</td><td>${E(x.note||'')}</td><td style="text-align:right">${x.amount>0?'+':''}${money(x.amount)}</td></tr>`).join('')}</table></div>`;
   activity(document.getElementById('act'));
   document.getElementById('bb').onclick = async () => { const a = Number(document.getElementById('ba').value), n = document.getElementById('bn').value.trim(); if (!a) return;
     const { error } = await sb.from('ledger').insert({amount:a, kind:a>0?'bonus':'adjust', note:n||null}); if (error) alertBox(error.message); else ledger(); };
