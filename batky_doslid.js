@@ -17,7 +17,7 @@ async function doslidPurge(){ try {
 } catch (e) {} }
 
 async function doslidTab(){
-  const { data: rows, error } = await sb.from('doslid_runs').select('*').in('status', ['pending', 'retry']).order('submitted_at');
+  const { data: rows, error } = await sb.from('doslid_runs').select('*').in('status', ['pending', 'retry']).order('submitted_at', {ascending: false});
   if (error) { errView(error); return; }
   const { data: done } = await sb.from('doslid_runs').select('exp_id,status,coins,predict_coins,decided_at').in('status', ['approved', 'rejected']).order('decided_at', {ascending: false}).limit(10);
   const { data: permits } = await sb.from('doslid_permits').select('exp_id,expires_at').is('used_at', null).gt('expires_at', new Date().toISOString());

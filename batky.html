@@ -91,7 +91,7 @@ async function errView(error){
 async function signed(path){ if(!path) return null; try { const { data } = await sb.storage.from('reading').createSignedUrl(path, 3600); return data && data.signedUrl; } catch (e) { return null; } }
 async function reading(){
   try { await sb.rpc('reading_auto'); } catch (e) {}   /* запити supabase не мають .catch — лише await */
-  const { data: rows, error } = await sb.from('reading').select('*').in('status',['pending','retry']).order('created_at');
+  const { data: rows, error } = await sb.from('reading').select('*').in('status',['pending','retry']).order('created_at',{ascending:false});
   const { data: done } = await sb.from('reading').select('*').not('status','in','(pending,retry)').order('decided_at',{ascending:false}).limit(10);
   if (error) { errView(error); return; }
   let h = rows.length ? '' : '<div class="card mut">Немає читання на перевірку.</div>';
@@ -115,12 +115,12 @@ function alertBox(m){ const d=document.createElement('div'); d.className='card e
 
 /* ---------- Видача ---------- */
 async function draws(){
-  const { data, error } = await sb.from('draws').select('id,at,status,price,tier,toys(name,photo_path)').eq('status','waiting').order('at');
+  const { data, error } = await sb.from('draws').select('id,at,status,price,tier,toys(name,photo_path)').eq('status','waiting').order('at',{ascending:false});   /* найновіше зверху (23.12.2026) */
   const { data: last } = await sb.from('draws').select('at,given_at,status,toys(name)').neq('status','waiting').order('at',{ascending:false}).limit(10);
   if (error) { errView(error); return; }
   tab().innerHTML = (data.length?data.map(d=>`<div class="card toy">${d.toys&&d.toys.photo_path?`<img src="${Skarb.photoUrl(d.toys.photo_path)}">`:''}<div style="flex:1"><b>${E(d.toys&&d.toys.name)}</b><div class="small mut">${fmtT(d.at)} · ${d.price} 🪙</div></div>
       <button class="btn" data-a="given" data-id="${d.id}">Видано</button><button class="btn sec" data-a="replace" data-id="${d.id}" title="Іграшки фізично немає — витягнути іншу з тієї ж скрині без доплати">Замінити</button></div>`).join(''):'<div class="card mut">Нічого не чекає видачі.</div>')
-   + `<h2>Історія</h2><div class="card"><table>${(last||[]).map(d=>`<tr><td>${E(d.toys&&d.toys.name)}</td><td>${({given:'видано',replaced:'замінено'})[d.status]||d.status}</td><td class="mut">${fmtT(d.given_at||d.at)}</td></tr>`).join('')||'<tr><td class="mut">—</td></tr>'}</table></div>`;
+   + `<h2>Історія</h2><div class="card"><table>${(last||[]).slice().sort((a,b)=>(b.given_at||b.at)<(a.given_at||a.at)?-1:1).map(d=>`<tr><td>${E(d.toys&&d.toys.name)}</td><td>${({given:'видано',replaced:'замінено'})[d.status]||d.status}</td><td class="mut">${fmtT(d.given_at||d.at)}</td></tr>`).join('')||'<tr><td class="mut">—</td></tr>'}</table></div>`;
   tab().querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{ b.disabled=true; const {error}=await sb.rpc('draw_decide',{p_draw:b.dataset.id,p_action:b.dataset.a}); if(error)alertBox(error.message); draws(); });
 }
 
