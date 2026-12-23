@@ -672,9 +672,7 @@ function home(){
   app.append(kbHint(['Tab','обирати урок'],['Enter','відкрити']));
   const firstOpen=[...grid.children].find((c,i)=>!(progress[LESSONS[i].id]>=3)) || grid.children[0];
   focusEl(firstOpen);
-  app.append(h('div',{class:'actions',style:'justify-content:center;margin-top:20px'},
-    h('button',{class:'btn ghost small', onclick:(ev)=>{ if(resetArmed){ progress={}; saveProgress(); AGE={}; saveAge(); resetArmed=false; home(); } else { resetArmed=true; ev.currentTarget.textContent='Натисни ще раз, щоб стерти зірки'; } }},'Почати спочатку')
-  ));
+  /* «Почати спочатку» прибрано 23.12.2026: зірки синхронізуються між пристроями й повертаються, монети вдруге не платяться. */
   if(CONFIG.links && CONFIG.links.length) app.append(h('div',{class:'secnav'}, h('span',{class:'muted',style:'font-weight:800'},'Інші розділи:'), CONFIG.links.map(l=>h('a',{href:l.href, class: l.cur?'cur':''}, l.t))));
   app.append(h('div',{class:'foot'}, CONFIG.book ? 'За матеріалами підручника '+CONFIG.book+', '+CONFIG.footSec+'.' : 'За матеріалами підручника «Українська мова та читання», 3 клас, '+(CONFIG.part||'ч. 1')+' (І. Большакова, М. Пристінська), '+CONFIG.footSec+'.'));
 }
