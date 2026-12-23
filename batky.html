@@ -102,13 +102,15 @@ async function reading(){
       <div class="photos">${ph.filter(Boolean).map(u=>`<a href="${u}" target="_blank"><img src="${u}"></a>`).join('')}</div>
       ${au?`<audio controls src="${au}" style="width:100%"></audio>`:''}
       ${r.retell_text?`<p style="white-space:pre-wrap">${E(r.retell_text)}</p>`:''}
+      <p class="small" style="margin:6px 0">Хвилин: <input type="number" min="0" max="240" id="m-${r.id}" value="${r.minutes}" style="width:80px"> <span class="mut">таймер показав ${r.minutes_timer!=null?r.minutes_timer:r.minutes} хв; якщо таймер схибив — впишіть, скільки читав насправді</span></p>
       <textarea placeholder="Коментар для дитини (необов’язково)" id="c-${r.id}"></textarea>
       <div class="row" style="margin-top:6px"><button class="btn" data-d="approved" data-id="${r.id}">✅ Зарахувати</button><button class="btn warn" data-d="partial" data-id="${r.id}">🟡 Частково</button><button class="btn sec" data-d="retry" data-id="${r.id}">🔁 Хай доповнить</button><button class="btn red" data-d="rejected" data-id="${r.id}">❌ Не зараховувати</button></div></div>`;
   }
-  h += `<h2>Нещодавно перевірено</h2><div class="card"><table>${(done||[]).map(r=>`<tr><td>${E(r.book)}</td><td>${r.minutes} хв</td><td>${({approved:'✅',partial:'🟡',rejected:'❌',auto:'⏱ авто'})[r.status]||r.status}</td><td>+${money(r.coins)}</td><td class="mut">${fmtT(r.decided_at)}</td></tr>`).join('')||'<tr><td class="mut">—</td></tr>'}</table></div>`;
+  h += `<h2>Нещодавно перевірено</h2><div class="card"><table>${(done||[]).map(r=>`<tr><td>${E(r.book)}</td><td>${r.minutes} хв${r.minutes_timer!=null&&r.minutes_timer!==r.minutes?' <span class="mut small">(таймер '+r.minutes_timer+')</span>':''}</td><td>${({approved:'✅',partial:'🟡',rejected:'❌',auto:'⏱ авто'})[r.status]||r.status}</td><td>+${money(r.coins)}</td><td class="mut">${fmtT(r.decided_at)}</td></tr>`).join('')||'<tr><td class="mut">—</td></tr>'}</table></div>`;
   tab().innerHTML = h;
   tab().querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{ b.disabled=true;
-    const { data, error } = await sb.rpc('reading_decide', {p_id:b.dataset.id, p_status:b.dataset.d, p_comment:document.getElementById('c-'+b.dataset.id).value});
+    const mEl = document.getElementById('m-'+b.dataset.id), r0 = rows.find(x=>x.id===b.dataset.id), mv = mEl ? parseInt(mEl.value,10) : NaN;
+    const { data, error } = await sb.rpc('reading_decide', {p_id:b.dataset.id, p_status:b.dataset.d, p_comment:document.getElementById('c-'+b.dataset.id).value, p_minutes: (r0 && Number.isFinite(mv) && mv!==r0.minutes) ? mv : null});
     if (error) alertBox(error.message); reading(); });
 }
 function alertBox(m){ const d=document.createElement('div'); d.className='card err'; d.textContent=m; tab().prepend(d); }
@@ -119,9 +121,10 @@ async function draws(){
   const { data: last } = await sb.from('draws').select('at,given_at,status,toys(name)').neq('status','waiting').order('at',{ascending:false}).limit(10);
   if (error) { errView(error); return; }
   tab().innerHTML = (data.length?data.map(d=>`<div class="card toy">${d.toys&&d.toys.photo_path?`<img src="${Skarb.photoUrl(d.toys.photo_path)}">`:''}<div style="flex:1"><b>${E(d.toys&&d.toys.name)}</b><div class="small mut">${fmtT(d.at)} · ${d.price} 🪙</div></div>
-      <button class="btn" data-a="given" data-id="${d.id}">Видано</button><button class="btn sec" data-a="replace" data-id="${d.id}" title="Іграшки фізично немає — витягнути іншу з тієї ж скрині без доплати">Замінити</button></div>`).join(''):'<div class="card mut">Нічого не чекає видачі.</div>')
-   + `<h2>Історія</h2><div class="card"><table>${(last||[]).slice().sort((a,b)=>(b.given_at||b.at)<(a.given_at||a.at)?-1:1).map(d=>`<tr><td>${E(d.toys&&d.toys.name)}</td><td>${({given:'видано',replaced:'замінено'})[d.status]||d.status}</td><td class="mut">${fmtT(d.given_at||d.at)}</td></tr>`).join('')||'<tr><td class="mut">—</td></tr>'}</table></div>`;
-  tab().querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{ b.disabled=true; const {error}=await sb.rpc('draw_decide',{p_draw:b.dataset.id,p_action:b.dataset.a}); if(error)alertBox(error.message); draws(); });
+      <button class="btn" data-a="given" data-id="${d.id}">Видано</button><button class="btn sec" data-a="swap" data-id="${d.id}" title="Іграшка лишається в каталозі — повернути її в скриню й витягнути іншу без доплати">↩️ Повернути в скриню й витягнути іншу</button><button class="btn sec" data-a="replace" data-id="${d.id}" title="Іграшки фізично немає — вона вибуде з каталогу; витягнути іншу без доплати">Замінити (іграшки немає)</button></div>`).join(''):'<div class="card mut">Нічого не чекає видачі.</div>')
+   + `<h2>Історія</h2><div class="card"><table>${(last||[]).slice().sort((a,b)=>(b.given_at||b.at)<(a.given_at||a.at)?-1:1).map(d=>`<tr><td>${E(d.toys&&d.toys.name)}</td><td>${({given:'видано',replaced:'замінено (іграшки не було)',swapped:'повернуто в скриню'})[d.status]||d.status}</td><td class="mut">${fmtT(d.given_at||d.at)}</td></tr>`).join('')||'<tr><td class="mut">—</td></tr>'}</table></div>`;
+  const ASK = {replace:'Іграшки справді немає? Вона зникне з каталогу, а дитина отримає іншу з цієї скрині без доплати.', swap:'Повернути цю іграшку в скриню й витягнути іншу без доплати?'};   /* 23.12.2026 */
+  tab().querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{ if (ASK[b.dataset.a] && !window.confirm(ASK[b.dataset.a])) return; b.disabled=true; const {error}=await sb.rpc('draw_decide',{p_draw:b.dataset.id,p_action:b.dataset.a}); if(error)alertBox(error.message); draws(); });
 }
 
 /* ---------- Каталог ---------- */

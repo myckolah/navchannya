@@ -60,7 +60,9 @@ function view(){
       <p class="mut small" style="text-align:center">Таймер іде, навіть якщо закрити сторінку.</p><div id="norm" style="text-align:center"></div></div>`;
     showNorm();
     timerId = setInterval(() => { const t = document.getElementById('tm'); if (t) t.textContent = fmt(Date.now() - r.started); }, 1000);
-    document.getElementById('fin').onclick = () => { r.ended = Date.now(); setR(r); view(); };
+    document.getElementById('fin').onclick = () => { const m = Math.floor((Date.now() - r.started) / 60000);
+      if (m < 5 && !confirmText('Ти читав лише ' + m + ' хв. Точно закінчив?')) return;   /* 23.12.2026: випадкове натискання через 8 с */
+      r.ended = Date.now(); setR(r); view(); };
     return;
   }
   finishView(r);
@@ -74,10 +76,11 @@ function finishView(r){
    <div class="card"><p>🗣️ Розкажи, про що читав: голосом або письмово</p>
     <p><button class="btn sec" id="mic">🎤 Записати голосом</button> <span id="ms" class="mut small"></span></p><audio id="pl" controls style="display:none;width:100%"></audio>
     <p class="mut small">або напиши:</p><textarea id="tx" placeholder="Про що була ця частина книжки? Хто герої? Що сталося?"></textarea></div>
-   <div class="card"><button class="btn" id="send">Відправити татові й мамі</button> <button class="btn sec" id="cancel">Скасувати</button><div id="er" class="err"></div></div>`;
+   <div class="card"><button class="btn" id="send">Відправити татові й мамі</button> <button class="btn sec" id="more">▶️ Продовжити читати</button> <button class="btn sec" id="cancel">Скасувати</button><div id="er" class="err"></div></div>`;
   wirePhotos(); wireMic();
   document.getElementById('cancel').onclick = () => { if (confirmText('Скасувати це читання?')) { setR(null); photos = []; audioBlob = null; view(); } };
   document.getElementById('send').onclick = () => send(r);
+  document.getElementById('more').onclick = () => { delete r.ended; setR(r); view(); };   /* таймер іде далі від того ж старту */
 }
 function confirmText(t){ return window.confirm(t); }
 
