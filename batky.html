@@ -406,15 +406,27 @@ async function schooltab(){
 async function knowledge(){
   tab().innerHTML = '<div class="card mut">Рахую…</div>';
   let rows, s7, s14;
-  try { rows = await fetchAll(() => sb.from('progress').select('key,data,updated_at').order('updated_at', {ascending:false})); s7 = await learnStats(7); s14 = await learnStats(14); }
+  let medEv = [];
+  try { rows = await fetchAll(() => sb.from('progress').select('key,data,updated_at').order('updated_at', {ascending:false})); s7 = await learnStats(7); s14 = await learnStats(14);
+        medEv = await fetchAll(() => sb.from('events').select('type,payload').eq('subj','math').in('type',['medal','import']).order('t')); }
   catch (e) { tab().innerHTML = `<div class="err">${E(e.message)}</div>`; return; }
   const last = {}; for (const r of rows) if (!(r.key in last)) last[r.key] = r;
   const J = k => { try { return last[k] ? JSON.parse(last[k].data) : null; } catch (e) { return null; } };
   const now = Date.now(), D = 864e5;
   const mp = J('m3p50') || {}, st = mp.st || {};
   const lvN = {n:'⭐ звичайний', h:'🔥 складніше', o:'🏆 олімпіада'}, mt = {};
-  for (const [k, v] of Object.entries(st)) { if (k === 'ts') continue; const l = k.split('~')[1] || 'n'; const a = mt[l] || (mt[l] = {fresh:0, pale:0, work:0});
-    if (v.medal) { (v.mt && now - v.mt >= 21*D) ? a.pale++ : a.fresh++; } else if ((v.n||0) > 0) a.work++; }
+  /* 23.12.2026: «у роботі» розділено — почав без медалі / медаль знято (була медаль за подіями medal/import) / не починав (з усіх тем рівня, names.js). */
+  const hadMedal = new Set(); for (const e of medEv) { const p = e.payload || {};
+    if (e.type === 'medal' && p.m) hadMedal.add(!p.l || p.l === 'n' ? p.m : p.m + '~' + p.l);
+    if (e.type === 'import' && Array.isArray(p.medals)) p.medals.forEach(k => hadMedal.add(k)); }
+  const MN = (NAMES.math || {}), ids = Object.keys(MN).length ? Object.keys(MN) : [...new Set(Object.keys(st).filter(k => k !== 'ts').map(k => k.split('~')[0]))];
+  for (const l of ['n','h','o']) { const a = mt[l] = {fresh:0, pale:0, work:0, lost:0, none:0, total:0};
+    for (const id of ids) { if (MN[id] && MN[id].lv && !MN[id].lv.includes(l)) continue; a.total++;
+      const k = l === 'n' ? id : id + '~' + l, v = st[k] || {};
+      if (v.medal) (v.mt && now - v.mt >= 21*D) ? a.pale++ : a.fresh++;
+      else if (hadMedal.has(k)) a.lost++;
+      else if ((v.n||0) > 0) a.work++;
+      else a.none++; } }
   const paid = J('skarb-paid') || {};
   const ukr = TRAINERS.filter(x => x[2][0] !== 'm3p50').map(([t,, keys]) => { const k = keys[0], pr = J(k) || {}, ag = J(k + '-age') || {}, eq = J(k + '-errq') || [];
     let fresh = 0, pale = 0, stars = 0, lost = 0;
@@ -426,8 +438,8 @@ async function knowledge(){
       <table style="margin-top:8px"><tr><th></th><th colspan="3">14 днів</th></tr>${row('🔢 Математика', s14.math)}${row('📝 Українська', s14.ukr)}${row('🔎 ЯДС', s14.yds)}${row('📚 Читання', s14.read)}</table>
       <p class="small mut">Колонки: хвилини, монети, монет за хвилину. Час математики — за проміжками між відповідями (до 5 хв), української — тривалість уроків і повторень.</p></div>
     <div class="card" style="margin-top:12px"><b>🔢 Медалі з математики</b>${last.m3p50 ? `<span class="small mut"> · знімок ${E(new Date(last.m3p50.updated_at).toLocaleString('uk-UA'))}</span>` : ''}
-      <table><tr><th>Рівень</th><th>🏅 свіжі</th><th>🕰 бліді</th><th>у роботі, без медалі</th></tr>${['n','h','o'].map(l => { const a = mt[l] || {fresh:0, pale:0, work:0}; return `<tr><td>${lvN[l]}</td><td>${a.fresh}</td><td>${a.pale}</td><td>${a.work}</td></tr>`; }).join('')}</table>
-      <p class="small mut">Медаль знімається через 42 дні без підтвердження — тоді тема знову «у роботі». На повторення в черзі: ${(mp.errq||[]).length}.</p></div>
+      <table><tr><th>Рівень</th><th>🏅 свіжі</th><th>🕰 бліді</th><th>почав, медалі ще немає</th><th>медаль знято</th><th>не починав</th><th>усього тем</th></tr>${['n','h','o'].map(l => { const a = mt[l]; return `<tr><td>${lvN[l]}</td><td>${a.fresh}</td><td>${a.pale}</td><td>${a.work}</td><td>${a.lost}</td><td>${a.none}</td><td>${a.total}</td></tr>`; }).join('')}</table>
+      <p class="small mut">Свіжа — медаль до 21 дня; бліда — 21–41 день, варто підтвердити повтором; через 42 дні без підтвердження медаль знімається («медаль знято»). «Почав» — розв’язав хоча б одну задачу теми на цьому рівні. На повторення в черзі: ${(mp.errq||[]).length}.</p></div>
     <div class="card" style="margin-top:12px"><b>📝 Зірки з української</b><table><tr><th>Розділ</th><th>⭐ зірок</th><th>уроків свіжих</th><th>🕰 блідих</th><th>згасало</th><th>🔁 помилок</th></tr>${ukr.filter(u => u.s !== 'yds').map(u => `<tr><td>${E(u.t)}</td><td>${u.stars}</td><td>${u.fresh}</td><td>${u.pale}</td><td>${u.lost}</td><td>${u.eq}</td></tr>`).join('')}</table></div>
     <div class="card" style="margin-top:12px"><b>🔎 Зірки з «Я досліджую світ»</b><table><tr><th>Розділ</th><th>⭐ зірок</th><th>уроків свіжих</th><th>🕰 блідих</th><th>згасало</th><th>🔁 помилок</th></tr>${ukr.filter(u => u.s === 'yds').map(u => `<tr><td>${E(u.t)}</td><td>${u.stars}</td><td>${u.fresh}</td><td>${u.pale}</td><td>${u.lost}</td><td>${u.eq}</td></tr>`).join('')}</table>
       <p class="small mut">Бліді — 21+ день без повтору; «згасало» — уроки, де через 42 дні зникала зірка. Дані — найсвіжіші знімки з пристроїв дитини (з’являються, коли дитина відкриває тренажер).</p></div>`;
