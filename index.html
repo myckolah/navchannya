@@ -160,17 +160,17 @@ function render(s){
   <div class="card"><div class="bal"><span class="c">🪙</span><span class="n">${bal}</span></div>
    <div class="mut small" style="margin-top:6px">Сьогодні за навчання: ${Skarb.coins(s.today)} з денної стелі ${E(s.cap)}${Number(s.today) >= Number(s.cap) ? ' — стелю досягнуто' : ''}; далі кожна монета ×${E(String(s.over != null ? s.over : 0.25).replace('.', ','))}${s.over != null && Number(s.over) === 0.25 ? ' (чверть)' : ''}. Читання в стелю не входить.</div>
    ${s.cap ? `<div class="bar" title="денна стеля"><i style="width:${Math.min(100, Number(s.today)/Number(s.cap)*100)}%;background:#0f7a6c"></i></div>` : ''}
-   ${cheap ? (toCheap>0 ? `<div class="small" style="margin-top:8px">До скрині «${E(cheap.name)}» ще ${toCheap} 🪙</div><div class="bar"><i style="width:${Math.min(100,bal/cheap.price*100)}%"></i></div>` : `<div class="ok" style="margin-top:8px;font-weight:900">Можна відкрити скриню! 🎉</div>`) : ''}
+   ${cheap ? (toCheap>0 ? `<div class="small" style="margin-top:8px">До скрині «${E(cheap.name)}» ще ${toCheap} 🪙</div><div class="bar"><i style="width:${Math.min(100,bal/cheap.price*100)}%"></i></div>` : `<div class="ok" style="margin-top:8px;font-weight:900"><a href="#skryni" style="color:inherit">Можна відкрити скриню! 🎉 ↓</a></div>`) : ''}
    ${s.reading_pending ? `<div class="small" style="margin-top:8px">⏳ ${E(s.reading_pending)} хв читання чекають перевірки тата чи мами</div>` : ''}
   </div>
   ${repeatHtml()}
   ${(s.reading_retry||[]).map(r=>`<div class="card" style="margin-top:10px;border-color:#f2c879">🔁 Доповни переказ: «${E(r.book)}» ${r.comment?`<div class="small mut">${E(r.comment)}</div>`:''}<a class="btn sec" style="display:inline-block;margin-top:8px;text-decoration:none" href="chytannya.html?retry=${E(r.id)}">Доповнити</a></div>`).join('')}
-  <h2>Скрині</h2><div class="grid">${(s.tiers||[]).map(t=>`<div class="card chest"><div class="em">${CHEST_EM[t.tier]||'🎁'}</div><b>${E(t.name)}</b>
+  ${subjHtml()}
+  <h2 id="skryni">Скрині</h2><div class="grid">${(s.tiers||[]).map(t=>`<div class="card chest"><div class="em">${CHEST_EM[t.tier]||'🎁'}</div><b>${E(t.name)}</b>
      <div>${E(t.price)} 🪙</div><div class="mut small">${t.left>0?'усередині сюрпризів: '+t.left:'поки порожня — скоро поповнення'}</div>
      <p><button class="btn" data-t="${E(t.tier)}" ${bal>=t.price&&t.left>0?'':'disabled'}>Відкрити</button></p></div>`).join('')}</div>
   ${(s.waiting||[]).length?`<h2>Чекають видачі</h2><div class="card list">${s.waiting.map(w=>`<div><span>🎁 ${E(w.toy)}</span><span class="mut small">покажи татові чи мамі</span></div>`).join('')}</div>`:''}
   <h2>📸 Фотографую іграшки</h2><div class="card" id="wishes"><p class="mut small">Сфотографуй конструктор чи іншу іграшку й напиши назву — тато й мама покладуть її в одну зі скринь.</p><button class="btn" id="wadd">📸 Сфотографувати іграшку</button><div id="wf"></div><div id="wl" class="list" style="margin-top:10px"></div></div>
-  ${subjHtml()}
   <h2>Останнє</h2><div class="card list">${(s.recent||[]).map(r=>`<div><span>${r.kind==='chest'?'🎁 '+E(r.note||'скриня'):r.kind==='reading'?'📚 читання'+(r.note?': '+E(r.note):''):r.kind==='bonus'?'⭐ бонус'+(r.note?': '+E(r.note):''):r.kind==='doslid'?'🔬 '+E(r.note||'дослід'):(r.note?`<details class="why"><summary>${E(r.note.split('\n')[0])}</summary><div>${E(r.note.split('\n').slice(1).join('\n'))}</div></details>`:'✏️ навчання')}</span><span class="${r.amount<0?'minus':'plus'}">${r.amount>0?'+':''}${(Math.round(r.amount*100)/100)}</span></div>`).join('')||'<div class="mut">Поки нічого — почни з будь-якого предмета!</div>'}</div>`;
   app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>openChest(b.dataset.t, s));
   document.getElementById('wadd').onclick = wishForm;
